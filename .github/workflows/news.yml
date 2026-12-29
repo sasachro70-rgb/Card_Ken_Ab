@@ -1,0 +1,26 @@
+name: news
+on:
+  schedule:
+    - cron: '23 4,15 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['news/fetch.js', '.github/workflows/news.yml']
+permissions:
+  contents: write
+concurrency: news
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node news/fetch.js
+      - run: |
+          git add news/news.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'News headlines'
+          git pull --rebase
+          git push

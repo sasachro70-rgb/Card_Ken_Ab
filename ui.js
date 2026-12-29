@@ -335,8 +335,38 @@
   $('ui').onchange = () => { window.CardsText.set($('ui').value); location.reload(); };
   $('days').onchange = () => { state.days = +$('days').value; commit(); };
 
-  const TABS = ['cards', 'packs', 'scan', 'market'];
+  /* ---------- news ---------- */
+  /* From the repository itself, because the copy on the page is only as new as the last release; that copy is the fallback. */
+  const NEWS = 'https://raw.githubusercontent.com/sasachro70-rgb/Card_Ken_Ab/main/';
+  const newsFile = async (f) => { for (const base of [NEWS, '']) try { const r = await fetch(base + f); if (r.ok) return await r.json(); } catch (e) { /* try the next */ } return null; };
+  const day = (at, o) => new Intl.DateTimeFormat(locale + '-u-ca-gregory', Object.assign({ day: 'numeric', month: 'short', year: 'numeric' }, o)).format(new Date(at));
+  let news = null, newsShown = 12, newsAt = 0;
+  async function openNews() {
+    if (Date.now() - newsAt < 6e5) return;
+    newsAt = Date.now(); if (!news) $('nAt').textContent = t('กำลังโหลดข่าว…');
+    const [picks, list] = await Promise.all([newsFile('news/picks.json'), newsFile('news/news.json')]);
+    const safe = (x) => x && /^https:\/\//.test(x.link);
+    if (picks) $('nPicks').innerHTML = picks.filter(safe).map((x) => `<li><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a><p>${esc(x.text)}</p><span class="small">${x.sure ? '' : `<b>${t('ยังไม่ยืนยัน')}</b> · `}${esc(day(x.date))} · ${esc(x.source)}</span></li>`).join('');
+    if (list) news = { at: list.at, items: list.items.filter(safe) };
+    if (!list || !picks) newsAt = 0;
+    showNews();
+  }
+  function showNews() {
+    if (!news) { $('nAt').textContent = t('โหลดข่าวไม่ได้ เช็กอินเทอร์เน็ตแล้วเปิดแท็บนี้ใหม่'); return; }
+    $('nAt').textContent = news.items.length ? T`อัปเดต ${day(news.at, { hour: '2-digit', minute: '2-digit' })} แตะเพื่ออ่านที่เว็บต้นทาง` : t('ยังไม่มีหัวข้อข่าว');
+    $('nList').innerHTML = news.items.slice(0, newsShown).map((x) => `<li><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a><span class="small">${esc(day(x.at))} · ${esc(x.source)}</span></li>`).join('');
+    $('nMore').hidden = news.items.length <= newsShown;
+  }
+  $('nMore').onclick = () => { newsShown += 12; showNews(); };
+  $('nMode').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of $('nMode').children) x.setAttribute('aria-pressed', x === b);
+    $('nNews').hidden = b.dataset.mode !== 'news'; $('nOutlook').hidden = b.dataset.mode === 'news';
+  };
+
+  const TABS = ['cards', 'packs', 'scan', 'market', 'news'];
   function showTab(name) {
+    if (name === 'news') openNews();
     for (const x of TABS) { const on = x === name; $('p-' + x).hidden = !on; $('tab-' + x).setAttribute('aria-selected', on); $('tab-' + x).tabIndex = on ? 0 : -1; }
     if (name === 'scan') fillScan(); else stopCamera();
     if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);

@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=32446b4589">
+<link rel="stylesheet" href="style.css?v=76bd885cb2">
 </head>
 <body>
 <header class="band top">
@@ -32,7 +32,7 @@
 </header>
 
 <nav class="tabs" role="tablist" aria-label="หมวด">
-  <button role="tab" id="tab-cards" aria-controls="p-cards">การ์ด</button><button role="tab" id="tab-packs" aria-controls="p-packs">แพ็ค</button><button role="tab" id="tab-scan" aria-controls="p-scan">ถ่ายรูป</button><button role="tab" id="tab-market" aria-controls="p-market">ราคากำลังขึ้น</button>
+  <button role="tab" id="tab-cards" aria-controls="p-cards">การ์ด</button><button role="tab" id="tab-packs" aria-controls="p-packs">แพ็ค</button><button role="tab" id="tab-scan" aria-controls="p-scan">ถ่ายรูป</button><button role="tab" id="tab-market" aria-controls="p-market">ราคากำลังขึ้น</button><button role="tab" id="tab-news" aria-controls="p-news">ข่าว</button>
 </nav>
 <main class="band">
   <section id="p-cards" role="tabpanel" aria-labelledby="tab-cards">
@@ -105,6 +105,46 @@
     </div>
   </section>
 
+  <section id="p-news" role="tabpanel" aria-labelledby="tab-news" hidden>
+    <div class="seg two" id="nMode"><button type="button" data-mode="news" aria-pressed="true">ข่าวการ์ด</button><button type="button" data-mode="outlook" aria-pressed="false">คาดการณ์ปี 2027</button></div>
+    <div id="nNews" class="read">
+      <h2>เรื่องที่ควรรู้</h2>
+      <ul id="nPicks" class="plain newslist" lang="th"></ul>
+      <h2>หัวข้อข่าวภาษาไทยล่าสุด</h2>
+      <p class="small" id="nAt" role="status"></p>
+      <ul id="nList" class="plain newslist" lang="th"></ul>
+      <button type="button" id="nMore" hidden>ดูข่าวเพิ่ม</button>
+    </div>
+    <div id="nOutlook" class="read" hidden>
+      <h2>ตลาดการ์ดโปเกมอนปี 2027</h2>
+      <p class="lead">ตลาดน่าจะยังคึกคัก แต่ราคาแยกทางกัน การ์ดเก่าน่าจะทรงตัวหรือขึ้น ส่วนการ์ดใหม่ส่วนใหญ่น่าจะย่อลงหลังวางขาย</p>
+      <p class="small">เขียนเมื่อ 29 ธันวาคม 2026 เปอร์เซ็นต์เป็นการประเมินของ Claude ซึ่งเป็น AI ไม่ใช่ตัวเลขจากแหล่งข่าว และไม่ใช่คำแนะนำการลงทุน ไม่อัปเดตเอง</p>
+      <h3>โอกาสที่จะเกิด</h3>
+      <ul class="plain odds">
+        <li><span>ชุดใหม่ยอดนิยมยังหาซื้อราคาป้ายได้ยาก</span><b>80%</b><i style="--p:80%"></i></li>
+        <li><span>การ์ดใหม่ส่วนใหญ่ราคาลงใน 1–3 เดือนหลังวางขาย</span><b>75%</b><i style="--p:75%"></i></li>
+        <li><span>ตลาดรวมขึ้นน้อยกว่าปี 2026</span><b>70%</b><i style="--p:70%"></i></li>
+        <li><span>การ์ดเก่าทำผลงานดีกว่าการ์ดใหม่</span><b>65%</b><i style="--p:65%"></i></li>
+        <li><span>ตลาดรวมลงเกิน 20%</span><b>25%</b><i style="--p:25%"></i></li>
+      </ul>
+      <h3>สถานการณ์เดือนธันวาคม 2026</h3>
+      <ul>
+        <li>ใน 30 วัน ดัชนีการ์ดใหม่ยอดนิยมลง 4.3% ส่วนการ์ดเก่าขึ้น 9.3% <a href="https://doubleholo.com/pokemon-card-prices-today" target="_blank" rel="noopener">DoubleHolo</a></li>
+        <li>ดัชนีของเว็บหนึ่งขึ้นราว 61% ในหนึ่งปี แต่ช่วงหลังขึ้นช้าลง <a href="https://nerdsnack.com/pokemon-card-prices/" target="_blank" rel="noopener">NerdSnack</a></li>
+        <li>พิมพ์ราว 1 หมื่นล้านใบต่อปี ใกล้เต็มกำลัง โรงพิมพ์ใหม่น่าจะผลิตเต็มที่ราวปลายปี 2028 <a href="https://thecardshopfinder.com/blog/pokemon-10-billion-cards-2026-shortage-2028-print-capacity-20260601/" target="_blank" rel="noopener">The Card Shop Finder</a></li>
+      </ul>
+      <h3>ซื้อขายอย่างไรดี</h3>
+      <ul>
+        <li>อยากได้ใบไหน ซื้อใบนั้นเลย มักคุ้มกว่าเปิดแพ็คลุ้น</li>
+        <li>ใบใหม่ที่ไม่รีบ รอ 1–3 เดือนหลังชุดออก</li>
+        <li>เลี่ยงแพ็คที่แพงกว่าราคาป้ายมาก เพราะอาจพิมพ์เพิ่มแล้วราคาลง</li>
+        <li>ใบใหม่ที่ราคาพุ่งและไม่ได้อยากเก็บ ทยอยขายช่วงกระแสแรง</li>
+      </ul>
+      <h3>สัญญาณว่าการคาดนี้อาจผิด</h3>
+      <p>ของเหลือเต็มร้านที่ราคาป้าย พิมพ์เพิ่มครั้งใหญ่ หรือการ์ดเก่าเริ่มลงตาม</p>
+    </div>
+  </section>
+
   <section id="p-market" role="tabpanel" aria-labelledby="tab-market" hidden>
     <h2>ชุดไหน ใบไหน ราคากำลังขึ้น</h2>
     <form id="marketForm" class="search">
@@ -151,14 +191,14 @@
   <div id="packsBody"></div></dialog>
 <dialog id="drv" aria-labelledby="drvTitle"><div id="drvBody"></div></dialog>
 <div id="toast" role="status"></div>
-<script src="core.js?v=32446b4589"></script>
-<script src="api.js?v=32446b4589"></script>
-<script src="scan.js?v=32446b4589"></script>
-<script src="profiles.js?v=32446b4589"></script>
-<script src="i18n.js?v=32446b4589"></script>
-<script src="config.js?v=32446b4589"></script>
-<script src="sync.js?v=32446b4589"></script>
-<script src="drive.js?v=32446b4589"></script>
-<script src="ui.js?v=32446b4589"></script>
+<script src="core.js?v=76bd885cb2"></script>
+<script src="api.js?v=76bd885cb2"></script>
+<script src="scan.js?v=76bd885cb2"></script>
+<script src="profiles.js?v=76bd885cb2"></script>
+<script src="i18n.js?v=76bd885cb2"></script>
+<script src="config.js?v=76bd885cb2"></script>
+<script src="sync.js?v=76bd885cb2"></script>
+<script src="drive.js?v=76bd885cb2"></script>
+<script src="ui.js?v=76bd885cb2"></script>
 </body>
 </html>
