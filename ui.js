@@ -367,6 +367,7 @@
   const TABS = ['cards', 'packs', 'scan', 'market', 'news'];
   function showTab(name) {
     if (name === 'news') openNews();
+    const bar = $('tab-' + name).parentElement, b = $('tab-' + name); bar.scrollLeft = b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2;
     for (const x of TABS) { const on = x === name; $('p-' + x).hidden = !on; $('tab-' + x).setAttribute('aria-selected', on); $('tab-' + x).tabIndex = on ? 0 : -1; }
     if (name === 'scan') fillScan(); else stopCamera();
     if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
