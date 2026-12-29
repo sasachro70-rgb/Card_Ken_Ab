@@ -179,5 +179,13 @@ test('a weak picture counts only when the name read off the card agrees', () => 
   const go = (o) => C.settle(l, Object.assign({ lang: 'en', setId: '', numbers: [] }, o)).list.map((c) => c.id);
   assert.deepStrictEqual(go({}), []);
   assert.deepStrictEqual(go({ name: 'Haw ucha 7.708' }), ['sv01-118', 'mcd26-007']);
+  const n = C.settle(l, { lang: 'en', setId: '', numbers: [{ number: '07', total: '018' }], name: 'H aw 70' });
+  assert.deepStrictEqual([n.sure, n.list[0].id], [false, 'mcd26-007']);
   assert.deepStrictEqual(go({ name: 'Haw ucha', numbers: [{ number: '007', total: '018' }] }), ['mcd26-007', 'sv01-118'].slice(0, go({ name: 'Haw ucha', numbers: [{ number: '007', total: '018' }] }).length));
+});
+test('neighbours: two certain cards of one set settle the open ones, marked as a guess', () => {
+  const x = (set, look) => ({ lang: 'en', set: { id: set }, look }), row = (pick, ...list) => ({ pick, guess: false, list });
+  const go = (rows) => C.neighbours(rows).map((r) => [r.pick, r.guess]);
+  assert.deepStrictEqual(go([row(0, x('m', 0.9)), row(0, x('m', 0.9)), row(-1, x('a', 0.9), x('m', 0.9)), row(-1, x('a', 0.9), x('m', 0.7))]), [[0, false], [0, false], [1, true], [-1, false]]);
+  assert.deepStrictEqual(go([row(0, x('m', 0.9)), row(-1, x('a', 0.9), x('m', 0.9))]), [[0, false], [-1, false]]);
 });

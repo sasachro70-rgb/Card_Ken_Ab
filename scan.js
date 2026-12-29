@@ -142,33 +142,47 @@
 
   /* ---------- by picture alone (look.js) ---------- */
   const mine = document.currentScript ? document.currentScript.src : 'scan.js';
-  let eye = null, turn = 0; const waiting = new Map();
-  function looker() {
-    if (!eye) {
-      eye = new Worker(mine.replace('scan.js', 'look.js'));
-      const drop = () => { for (const w of waiting.values()) w(null); waiting.clear(); if (eye) eye.terminate(); eye = null; };
-      eye.onmessage = (e) => { const w = waiting.get(e.data.no); waiting.delete(e.data.no); if (w) w(e.data.error ? null : e.data.list); };
-      eye.onerror = drop;
-      eye.postMessage({});
-    }
-    return eye;
+  /* One worker, asked by number. It answers null when it could not run or took too long. */
+  function helper() {
+    const w = new Worker(mine.replace('scan.js', 'look.js')), waiting = new Map(); let turn = 0;
+    const h = { dead: false, ask(message, ms = 45000) {
+      const no = ++turn;
+      return new Promise((ok) => {
+        const done = (v) => { clearTimeout(t); waiting.delete(no); ok(v); }, t = setTimeout(done, ms, null);
+        waiting.set(no, done); w.postMessage(Object.assign({ no }, message));
+      });
+    } };
+    w.onmessage = (e) => { const done = waiting.get(e.data.no); if (done) done(e.data.error ? null : e.data.answer); };
+    w.onerror = () => { h.dead = true; for (const done of [...waiting.values()]) done(null); w.terminate(); };
+    w.postMessage({}); return h;
   }
+  const team = [];
+  function looker(i = 0) { if (!team[i] || team[i].dead) team[i] = helper(); return team[i]; }
   /* Loads the list of pictures (about 2 MB the first time) before it is needed. */
-  function warm() { known(); try { looker(); } catch (e) { eye = null; } }
+  function warm() { known(); try { looker(); } catch (e) { /* no workers here: the printed text is read instead */ } }
   /* Which cards reuse an older picture; without the list the number cannot be asked for, but the rest works. */
   let same = null;
   const known = () => (same = same || fetch('look/reprints.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => { same = null; return null; }));
-  /* `photo` is a canvas, `guide` the card frame in it: { x, y, h }. Gives the best cards, or null when it could not run. */
-  function look(photo, guide) {
+  /* Halved step by step: one big jump would leave only every few pixels. */
+  function smaller(photo, tall, most) {
     let c = photo, k = 1;
-    /* Halved step by step: one big jump would leave only every few pixels. */
-    while (guide.h * k > 640) { const n = canvas(Math.round(c.width / 2), Math.round(c.height / 2)); n.getContext('2d').drawImage(c, 0, 0, n.width, n.height); c = n; k /= 2; }
-    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height), no = ++turn;
-    return new Promise((ok) => {
-      const t = setTimeout(() => { waiting.delete(no); ok(null); }, 45000);
-      waiting.set(no, (list) => { clearTimeout(t); ok(list && list.map((x) => { x.box = { x: x.box.x / k, y: x.box.y / k, h: x.box.h / k, turn: x.box.turn }; return x; })); });
-      try { looker().postMessage({ no, photo: { data: d.data, w: c.width, h: c.height }, guide: { x: guide.x * k, y: guide.y * k, h: guide.h * k } }, [d.data.buffer]); } catch (e) { waiting.get(no)(null); waiting.delete(no); }
-    });
+    while (tall * k > most) { const n = canvas(Math.round(c.width / 2), Math.round(c.height / 2)); n.getContext('2d').drawImage(c, 0, 0, n.width, n.height); c = n; k /= 2; }
+    return { k, photo: { data: c.getContext('2d').getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height } };
+  }
+  const grow = (list, k) => list.map((x) => { x.box = { x: x.box.x / k, y: x.box.y / k, h: x.box.h / k, turn: x.box.turn }; return x; });
+  /* `photo` is a canvas, `guide` the card frame in it: { x, y, h }. Gives the best cards, or null when it could not run. */
+  async function look(photo, guide) {
+    const { k, photo: p } = smaller(photo, guide.h, 640);
+    try { const list = await looker().ask({ photo: p, guide: { x: guide.x * k, y: guide.y * k, h: guide.h * k } }); return list && grow(list, k); } catch (e) { return null; }
+  }
+  /* Every card in a photo of a binder page or a table: a list of matches for each, or null when it could not run. */
+  async function page(photo) {
+    const { k, photo: p } = smaller(photo, Math.max(photo.width, photo.height), 1600), parts = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+    try {
+      const got = await Promise.all(Array.from({ length: parts }, (_, part) => looker(part).ask({ job: 'survey', photo: p, part, parts }, 120000)));
+      if (got.some((x) => !x)) return null;
+      const cards = await looker().ask({ job: 'page', photo: p, spots: got.flat() }, 120000); return cards && cards.map((l) => grow(l, k));
+    } catch (e) { return null; }
   }
   /* The card cut out and turned upright. */
   function straight(photo, box) {
@@ -177,5 +191,10 @@
     g.translate(c.width / 2, c.height / 2); g.scale(k, k); g.rotate(-box.turn); g.translate(-box.x, -box.y); g.drawImage(photo, 0, 0); return c;
   }
 
-  window.CardsScan = { start, read, find, warm, known, look, straight, W, H };
+  /* An empty binder pocket: nearly one colour all over. */
+  function blank(card) {
+    const c = canvas(63, 88), g = c.getContext('2d'); g.drawImage(card, 0, 0, 63, 88); const p = g.getImageData(6, 8, 51, 72).data; let m = 0, v = 0; const n = p.length / 4;
+    for (let i = 0; i < p.length; i += 4) { const x = (p[i] + p[i + 1] + p[i + 2]) / 3; m += x; v += x * x; } m /= n; return Math.sqrt(v / n - m * m) < 10;
+  }
+  window.CardsScan = { blank, start, read, find, warm, known, look, page, straight, W, H };
 })();

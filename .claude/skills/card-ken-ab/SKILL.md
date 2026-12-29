@@ -33,6 +33,7 @@ If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub
 - A failed refresh keeps the last known price.
 - TCG Pocket cards are filtered out: they do not come from real packs.
 - The pack chooser shows set logos, or a card of the set, or the set code: TCGdex has no photos of sealed packs. The hidden `<select>` holds the value; call `paintPick()` after setting it in code.
+- Several cards in one photo: `survey()` (shared by up to four workers) and `page()` in `look.js` find the cards, `shootMany()` in `ui.js` lists them. An uncertain card stays unpicked, or is marked as a guess when two certain cards of the page share its set (`neighbours()`); only picked cards are saved.
 - McDonald's and similar sets reuse older pictures, so a photo alone would give the original and its price: `settle()` asks for the printed number, and the person picks when it cannot be read. Sets TCGdex lacks are in `EXTRA` in `core.js`, without live prices; remove one there once TCGdex has it, and keep its cards working (their ids are saved in people's data).
 - TCGdex has no sealed pack prices, so the user types those.
 - Page text is written in Thai inside `t('…')` or T`…`; add the Swedish line to `i18n.js` too, or `npm test` fails.

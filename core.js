@@ -285,9 +285,26 @@
     return out;
   }
 
+  /* Cards on one page usually belong together: an open question is answered by the set that at least two certain cards share.
+     The row is marked as a guess, because the person should check it. */
+  function neighbours(rows) {
+    const count = new Map(), key = (x) => x.lang + '/' + x.set.id;
+    for (const r of rows) if (r.pick >= 0) { const k = key(r.list[r.pick]); count.set(k, (count.get(k) || 0) + 1); }
+    for (const r of rows) {
+      if (r.pick >= 0) continue;
+      const fits = r.list.map((x, i) => [i, r.list[0].look - x.look < LOOK.near ? count.get(key(x)) || 0 : 0]).filter((x) => x[1] > 1).sort((a, b) => b[1] - a[1]);
+      if (fits.length && (fits.length === 1 || fits[0][1] > fits[1][1])) { r.pick = fits[0][0]; r.guess = true; }
+    }
+    return rows;
+  }
+
   function settle(list, { lang, setId, numbers, known, name }) {
-    /* A weak picture (glare) counts only together with the name read off the card. */
-    if (list[0] && list[0].look < LOOK.min) list = name ? list.filter((x) => x.look > LOOK.hint && nameScore(x.name, name) > 0.6) : [];
+    /* A weak picture (glare) counts only together with the name read off the card. The number alone makes it a suggestion, never certain. */
+    let shaky = false;
+    if (list[0] && list[0].look < LOOK.min) {
+      const fair = list.filter((x) => x.look > LOOK.hint), named = name ? fair.filter((x) => nameScore(x.name, name) > 0.6) : [], nums = numbers.map((n) => normNumber(n.number));
+      shaky = !named.length; list = named.length ? named : fair.slice(0, 4).filter((x) => [x, ...reprints(x, known)].some((y) => nums.includes(normNumber(y.localId))));
+    }
     const top = list[0]; if (!top) return { list: [], sure: false };
     let near = list.filter((x) => top.look - x.look < LOOK.near), numbered = false;
     const same = near.flatMap((x) => reprints(x, known));
@@ -302,8 +319,8 @@
     const rest = list.filter((x) => !near.includes(x) && top.look - x.look < 0.15);
     /* A card that is not in the list at all still resembles something: a middling likeness must stand well clear of the rest. */
     const next = Math.max(0, ...rest.map((x) => x.look));
-    return { list: near.concat(rest).slice(0, 12), sure: near.length === 1 && (numbered || top.look >= 0.87 || (top.look >= 0.8 && top.look - next > 0.1)) };
+    return { list: near.concat(rest).slice(0, 12), sure: !shaky && near.length === 1 && (numbered || top.look >= 0.87 || (top.look >= 0.8 && top.look - next > 0.1)) };
   }
-  return { LOOK, EXTRA, extraCards, reprints, settle, readNumbers, setsOfSize, nameScore, sameCopy, binder, normNumber, KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
+  return { neighbours, LOOK, EXTRA, extraCards, reprints, settle, readNumbers, setsOfSize, nameScore, sameCopy, binder, normNumber, KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
     parseQuery, isPocketId, filterCards, safeImage, emptyState, normalize };
 });

@@ -422,7 +422,7 @@
   document.addEventListener('error', (e) => { if (e.target.matches && e.target.matches('.pic img, .packpic img')) e.target.remove(); }, true);
 
   /* ---------- photo mode ---------- */
-  const view = { stream: null, still: null, zoom: 1, x: 0, y: 0, busy: false, no: 0 };
+  const view = { many: false, stream: null, still: null, zoom: 1, x: 0, y: 0, busy: false, no: 0 };
   function fillScan() {
     const v = $('sRound').value;
     $('sRound').innerHTML = options(t('ไม่ระบุแพ็ค'), state.purchases.map((p) => [p.id, p.name]), v);
@@ -439,8 +439,9 @@
   function showView() {
     $('video').hidden = !view.stream || !!view.still; $('still').hidden = !view.still; $('sHint').hidden = !!(view.stream || view.still);
     $('sOpen').hidden = !!view.stream && !view.still; $('sOpen').textContent = view.stream ? t('กลับไปที่กล้อง') : t('เปิดกล้อง');
-    $('sShoot').hidden = !view.stream && !view.still; $('sShoot').textContent = view.still ? t('อ่านการ์ดในกรอบ') : t('ถ่ายรูป');
-    $('sZoomBox').hidden = !view.still;
+    $('sShoot').hidden = !view.stream && !view.still; $('sShoot').textContent = view.still ? view.many ? t('อ่านการ์ดทุกใบ') : t('อ่านการ์ดในกรอบ') : t('ถ่ายรูป');
+    $('sZoomBox').hidden = !view.still || view.many; $('view').classList.toggle('many', view.many);
+    $('sHint').textContent = view.many ? t('ถ่ายให้เห็นการ์ดทั้งหน้า ตั้งตรง ไม่ซ้อนกัน') : t('วางการ์ดให้เต็มกรอบ ให้เห็นเลขที่มุมล่างชัด ๆ');
   }
   function stopCamera() {
     if (view.stream) view.stream.getTracks().forEach((x) => x.stop());
@@ -482,12 +483,12 @@
   function layout() {
     const vw = $('view').clientWidth, vh = $('view').clientHeight, gh = vh * 0.9, gw = gh * 63 / 88;
     const src = view.still || $('video'), sw = src.naturalWidth || src.videoWidth, sh = src.naturalHeight || src.videoHeight;
-    const k = view.still ? Math.max(gw / sw, gh / sh) * view.zoom : Math.max(vw / sw, vh / sh);
+    const k = view.still ? (view.many ? Math.min(vw / sw, vh / sh) : Math.max(gw / sw, gh / sh)) * view.zoom : Math.max(vw / sw, vh / sh);
     return { src, sw, sh, k, gw, gh, gx: (vw - gw) / 2, gy: (vh - gh) / 2, x: (vw - sw * k) / 2 + (view.still ? view.x : 0), y: (vh - sh * k) / 2 + (view.still ? view.y : 0) };
   }
   function place() { if (!view.still) return; const l = layout(); Object.assign($('still').style, { width: l.sw * l.k + 'px', height: l.sh * l.k + 'px', left: l.x + 'px', top: l.y + 'px' }); }
   $('sZoom').oninput = () => { const z = +$('sZoom').value; view.x *= z / view.zoom; view.y *= z / view.zoom; view.zoom = z; place(); };
-  $('view').onpointerdown = (e) => { if (view.still) { view.drag = [e.clientX - view.x, e.clientY - view.y]; $('view').setPointerCapture(e.pointerId); } };
+  $('view').onpointerdown = (e) => { if (view.still && !view.many) { view.drag = [e.clientX - view.x, e.clientY - view.y]; $('view').setPointerCapture(e.pointerId); } };
   $('view').onpointermove = (e) => { if (view.drag) { view.x = e.clientX - view.drag[0]; view.y = e.clientY - view.drag[1]; place(); } };
   $('view').onpointerup = $('view').onpointercancel = () => { view.drag = null; };
   window.addEventListener('resize', place);
@@ -497,6 +498,7 @@
   $('sShoot').onclick = async () => {
     if (view.busy) return;
     const l = layout(); if (!l.sw) return say(t('กล้องยังไม่พร้อม รอให้เห็นภาพแล้วกดอีกครั้ง'));
+    if (view.many) return shootMany(l);
     /* The frame and a margin around it, in photo pixels: the card need not be placed exactly. */
     const gh = l.gh / l.k, gw = l.gw / l.k, gx = (l.gx - l.x) / l.k, gy = (l.gy - l.y) / l.k, f = Math.min(1, 1816 / gh);
     const x0 = Math.max(0, gx - gw * 0.15), y0 = Math.max(0, gy - gh * 0.15), x1 = Math.min(l.sw, gx + gw * 1.15), y1 = Math.min(l.sh, gy + gh * 1.15);
@@ -508,6 +510,92 @@
     shot = { photo: c, box: { x: (gx + gw / 2 - x0) * f, y: (gy + gh / 2 - y0) * f, h: gh * f, turn: 0 } }; await identify(null);
     if (view.stream && !view.still) $('video').play().catch(() => {});
   };
+  $('sMode').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || view.busy) return;
+    view.many = b.dataset.mode === 'many'; for (const x of $('sMode').children) x.setAttribute('aria-pressed', x === b);
+    view.zoom = 1; view.x = view.y = 0; $('sZoom').value = 1; many = []; scanSay(''); showView(); place();
+  };
+
+  /* ---------- several cards in one photo ---------- */
+  /* { list: possible cards, pick: index or -1 while the person has to choose, on, guess, thumb, card: with price, own: typed price } */
+  let many = [], unread = [];
+  async function shootMany(l) {
+    const f = Math.min(1, 3400 / Math.max(l.sw, l.sh)), c = document.createElement('canvas'); c.width = Math.round(l.sw * f); c.height = Math.round(l.sh * f);
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(l.src, 0, 0, c.width, c.height);
+    if (!view.still) $('video').pause();
+    const lang = $('sLang').value, setId = $('sSet').value, no = ++view.no; many = []; unread = []; scanSay('');
+    view.busy = true; $('sShoot').disabled = true; round = $('sRound').value || null;
+    try {
+      say(t('กำลังหาการ์ดทุกใบในรูป อาจใช้เวลาครึ่งนาที'));
+      const [cards, known] = await Promise.all([Scan.page(c), Scan.known()]); if (no !== view.no) return;
+      if (!cards) return say(t('อ่านหลายใบในเบราว์เซอร์นี้ไม่ได้ ลองถ่ายทีละใบ'));
+      const rows = [];
+      for (const [i, list] of cards.entries()) {
+        const ask = { lang, setId, numbers: [], known }, card = Scan.straight(c, list[0].box);
+        if (list[0].look < 0.9 && Scan.blank(card)) continue;
+        let r = C.settle(list, ask);
+        if (!r.sure) {
+          say(T`เจอการ์ดแล้ว กำลังอ่านเลขใบที่ ${i + 1} จาก ${cards.length}`);
+          const info = await Scan.read(card).catch(() => null); if (no !== view.no) return;
+          if (info) r = C.settle(list, Object.assign(ask, { numbers: info.numbers, name: info.name }));
+        }
+        const thumb = document.createElement('canvas'); thumb.width = 126; thumb.height = 176; thumb.getContext('2d').drawImage(card, 0, 0, 126, 176);
+        if (!r.list.length) { unread.push(thumb); continue; }
+        rows.push({ list: r.list, pick: r.sure ? 0 : -1, on: true, guess: false, thumb, card: null, own: '' });
+      }
+      C.neighbours(rows);
+      many = rows; say(''); showMany(); $('sResult').scrollIntoView({ block: 'start' });
+      await Promise.all(rows.map(priceRow));
+    } finally {
+      view.busy = false; $('sShoot').disabled = false; if (view.stream && !view.still) $('video').play().catch(() => {});
+    }
+  }
+  async function priceRow(row) {
+    const x = row.list[row.pick]; row.card = null; row.failed = false; if (!x) return showMany();
+    try { const c = await Api.card(x.lang, x.id); if (row.list[row.pick] !== x) return; if (c) row.card = Object.assign(c, { qty: 1, choice: C.defaultChoice(c.prices, state.source), priceAt: c.prices.length ? Date.now() : null, manual: null, sold: null }); else row.failed = true; }
+    catch (e) { row.failed = true; }
+    if (many.includes(row)) showMany();
+  }
+  const ownPrice = (row) => { const v = parseFloat(String(row.own).replace(',', '.')); return isFinite(v) && v >= 0 ? { amount: v, currency: state.currency } : null; };
+  const rowPrice = (row) => { if (!row.card) return null; const o = ownPrice(row), u = o || C.unitPrice(row.card); return u ? conv(u.amount, u.currency) : null; };
+  function showMany() {
+    if (!many.length && !unread.length) return scanSay(`<h3>${t('ไม่เจอการ์ดในรูปนี้')}</h3><p>${t('ลองถ่ายให้การ์ดใหญ่ขึ้น ตั้งตรง และไม่มีแสงสะท้อน หรือถ่ายทีละใบ')}</p>`);
+    const label = (x) => [x.name, x.set && x.set.name, x.localId, x.lang !== 'en' && LANGNAME[x.lang]].filter(Boolean).join(' · ');
+    $('sResult').innerHTML = `<h3>${T`เจอ ${many.length} ใบ`}</h3><p>${t('ตรวจว่าตรงกับการ์ดจริง แล้วกดเก็บ')}</p><ul class="plain">${many.map((r, i) => {
+      const x = r.list[r.pick], p = rowPrice(r);
+      const about = x ? `<b class="n">${esc(x.name)}</b><span class="small">${esc(label(Object.assign({}, x, { name: '' })))}</span>` : '';
+      return `<li class="found1${r.pick < 0 || r.guess ? ' ask' : ''}" data-row="${i}"><input type="checkbox" aria-label="${esc(T`เก็บใบที่ ${i + 1}`)}"${r.on ? ' checked' : ''}><span class="thumb"></span>${picture(x || {})}<div class="what">${about}
+        <select aria-label="${esc(T`การ์ดใบที่ ${i + 1}`)}">${r.pick < 0 ? `<option value="-1">${t('เลือกใบที่ตรง')}</option>` : ''}${r.list.map((y, k) => `<option value="${k}"${k === r.pick ? ' selected' : ''}>${esc(label(y))}</option>`).join('')}</select>
+        ${r.pick < 0 ? `<span class="small">${t('ไม่แน่ใจ ดูเลขบนการ์ดแล้วเลือก')}</span>` : r.guess ? `<span class="small">${t('เดาจากชุดของใบอื่นในรูป ช่วยตรวจเลขอีกที')}</span>` : ''}
+        ${!x ? '' : r.failed ? `<span class="small">${t('ดึงข้อมูลไม่ได้')} <button type="button" class="link" data-retry>${t('ลองใหม่')}</button></span>` : !r.card ? `<span class="small">${t('กำลังดึงราคา…')}</span>` : C.unitPrice(r.card) ? `<b>${p === null ? t('ไม่มีอัตราแลกเปลี่ยน') : show(p)}</b>` : `<label class="own">${t('ใส่ราคา')}<input inputmode="decimal" value="${esc(r.own)}"> ${esc(state.currency)}</label>`}</div></li>`;
+    }).join('')}</ul>${unread.length ? `<div id="unread"><p>${T`อีก ${unread.length} ใบอ่านไม่ออก ลองถ่ายทีละใบ`}</p></div>` : ''}<div id="manySum"></div>`;
+    $('sResult').querySelectorAll('.thumb').forEach((s, i) => s.append(many[i].thumb)); if (unread.length) $('unread').append(...unread); sumMany();
+  }
+  function sumMany() {
+    const on = many.filter((r) => r.on), ready = on.filter((r) => r.card), prices = ready.map(rowPrice), known = prices.filter((p) => p !== null);
+    $('manySum').innerHTML = `<div class="row between"><span>${T`มูลค่ารวม ${ready.length} ใบ`}</span><b>${show(known.reduce((a, b) => a + b, 0))}</b></div>
+      ${ready.length > known.length ? `<p class="small">${T`อีก ${ready.length - known.length} ใบยังไม่มีราคา จึงยังไม่รวม`}</p>` : ''}${on.length > ready.length ? `<p class="small">${T`อีก ${on.length - ready.length} ใบยังต้องเลือกหรือรอข้อมูล จะยังไม่ถูกเก็บ`}</p>` : ''}
+      <button type="button" class="primary" id="manySave"${ready.length ? '' : ' disabled'}>${T`เก็บ ${ready.length} ใบ`}</button>`;
+  }
+  function saveMany() {
+    const ready = many.filter((r) => r.on && r.card); if (!ready.length) return;
+    const purchaseId = state.purchases.some((p) => p.id === $('sRound').value) ? $('sRound').value : null;
+    for (const r of ready.slice().reverse()) {
+      const c = Object.assign(r.card, { id: newId(), purchaseId, manual: C.unitPrice(r.card) ? null : ownPrice(r) }), same = C.sameCopy(state.cards, c);
+      if (same) { same.qty += 1; C.applyPrices(same, c.prices, c.priceAt); } else state.cards.unshift(c);
+    }
+    many = many.filter((r) => !ready.includes(r)); commit(); toast(T`เก็บการ์ดแล้ว ${ready.length} ใบ`);
+    if (many.length) showMany(); else { scanSay(''); showTab('cards'); }
+  }
+  const rowOf = (e) => { const li = e.target.closest('[data-row]'); return li && many[+li.dataset.row]; };
+  $('sResult').addEventListener('change', (e) => {
+    const r = rowOf(e); if (!r) return;
+    if (e.target.type === 'checkbox') { r.on = e.target.checked; sumMany(); }
+    else if (e.target.tagName === 'SELECT') { r.pick = +e.target.value; r.guess = false; r.own = ''; priceRow(r); showMany(); }
+  });
+  $('sResult').addEventListener('input', (e) => { const r = rowOf(e); if (r && e.target.inputMode === 'decimal') { r.own = e.target.value; sumMany(); } });
+  $('sResult').addEventListener('click', (e) => { if (e.target.id === 'manySave') saveMany(); else if (e.target.closest('[data-retry]')) { const r = rowOf(e); priceRow(r); showMany(); } });
+
   /* typed = the person's own correction; null = read it off the photo. */
   async function identify(typed) {
     const lang = $('sLang').value, setId = $('sSet').value, no = ++view.no;
