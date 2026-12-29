@@ -43,7 +43,7 @@
     const c = await getJSON(API + lang + '/cards/' + enc(id));
     if (!c) return null;
     return {
-      apiId: c.id, lang, name: c.name, set: (c.set && c.set.name) || '', setId: (c.set && c.set.id) || null, rarity: c.rarity && c.rarity !== 'None' ? c.rarity : '', category: c.category || '', number: String(c.localId || ''),
+      apiId: c.id, lang, name: c.name, set: (c.set && c.set.name) || '', setId: (c.set && c.set.id) || null, setTotal: (c.set && c.set.cardCount && c.set.cardCount.total) || null, rarity: c.rarity && c.rarity !== 'None' ? c.rarity : '', category: c.category || '', number: String(c.localId || ''),
       image: C.safeImage(c.image), prices: C.priceOptions(c.pricing),
     };
   }

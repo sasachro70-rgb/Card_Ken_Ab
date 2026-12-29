@@ -156,10 +156,58 @@
     return named.filter((c) => normNumber(c.localId) === normNumber(parsed.number));
   }
 
+  /* ---------- photo mode: what the text on a card says ---------- */
+  /* "199/165" → number 199 in a set of 165. Text recognition mixes up O/0 and l/1, and may read the slash as 7 or 1, so
+     every plausible reading is returned; the set sizes decide which one is real. */
+  function readNumbers(text) {
+    const out = [], seen = new Set();
+    const digits = (t) => t.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1');
+    const add = (number, total) => { const k = number + '/' + total; if (!seen.has(k) && +total.replace(/\D/g, '') > 0) { seen.add(k); out.push({ number, total }); } };
+    for (const m of String(text).matchAll(/((?:TG|GG|SV|RC)?)([\dOoIl|]{1,3})\s?\/\s?((?:TG|GG|SV|RC)?)([\dOoIl|]{2,3})(?![\dOo])/g)) add(m[1] + digits(m[2]), m[3] + digits(m[4]));
+    for (const m of String(text).matchAll(/(?<!\d)(\d{3})[17](\d{3})(?!\d)/g)) add(m[1], m[2]);
+    for (const m of String(text).matchAll(/(?<!\d)(\d{1,3})[17](\d{2,3})(?!\d)/g)) add(m[1], m[2]);
+    return out;
+  }
+  /* Sets whose printed size is the total on the card. */
+  const setsOfSize = (sets, total) => (/^\d+$/.test(total) ? sets.filter((s) => s.cardCount && s.cardCount.official === +total) : []);
+
+  /* How much of the card's name is in the recognised text, 0–1. Tolerates misread letters. */
+  function nameScore(name, text) {
+    const clean = (t) => String(t).normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const n = clean(name), t = clean(text);
+    if (n.length < 3) return n && t.startsWith(n) ? 0.5 : 0;
+    let hit = 0;
+    for (let i = 0; i < n.length - 1; i++) if (t.includes(n.slice(i, i + 2))) hit++;
+    return hit / (n.length - 1);
+  }
+
+  /* The same printing pulled again raises the count instead of making a second row. */
+  function sameCopy(cards, card) {
+    if (!card.apiId || card.sold || card.manual) return null;
+    return cards.find((c) => c.apiId === card.apiId && c.lang === card.lang && c.purchaseId === card.purchaseId && c.choice === card.choice && !c.sold && !c.manual) || null;
+  }
+
+  /* Binder order: one group per set, collector numbers rising. */
+  function binder(cards) {
+    const groups = new Map();
+    for (const c of cards) {
+      const key = c.setId ? c.lang + '/' + c.setId : 'x/' + c.set;
+      if (!groups.has(key)) groups.set(key, { key, name: c.set, lang: c.lang, setId: c.setId, total: null, cards: [] });
+      const g = groups.get(key); g.cards.push(c); if (c.setTotal) g.total = c.setTotal;
+    }
+    const num = new Intl.Collator('en', { numeric: true });
+    const list = [...groups.values()].sort((a, b) => (a.name ? 0 : 1) - (b.name ? 0 : 1) || a.name.localeCompare(b.name));
+    for (const g of list) {
+      g.cards.sort((a, b) => num.compare(normNumber(a.number), normNumber(b.number)));
+      g.unique = new Set(g.cards.map((c) => normNumber(c.number))).size;
+    }
+    return list;
+  }
+
   const safeImage = (u) => (typeof u === 'string' && /^https:\/\/assets\.tcgdex\.net\/[\w./%-]+$/.test(u) ? u : null);
 
   const emptyState = () => ({
-    version: 1, currency: 'SEK', source: 'cardmarket', lang: 'en', days: 30, scans: [],
+    version: 1, currency: 'SEK', source: 'cardmarket', lang: 'en', days: 30, scans: [], grouped: true,
     rates: {}, ratesAt: null, ratesManual: false, purchases: [], cards: [],
   });
 
@@ -177,6 +225,7 @@
     if (SOURCES[raw.source]) s.source = raw.source;
     if (LANGS.includes(raw.lang)) s.lang = raw.lang;
     s.days = raw.days === 7 ? 7 : 30;
+    s.grouped = raw.grouped !== false;
     for (const c of CURRENCIES) if (raw.rates && positive(raw.rates[c])) s.rates[c] = raw.rates[c];
     s.ratesAt = num(raw.ratesAt) || null;
     s.ratesManual = raw.ratesManual === true;
@@ -203,7 +252,7 @@
           ...(o.source === 'cardmarket' ? { avg7: positive(o.avg7), avg30: positive(o.avg30), trend: o.trend === true } : {}) }));
       s.cards.push({
         id: uid(c.id, 'c'), apiId: str(c.apiId, 60) || null, lang: LANGS.includes(c.lang) ? c.lang : 'en',
-        name: str(c.name) || 'ไม่มีชื่อ', set: str(c.set), setId: str(c.setId, 60) || null, rarity: str(c.rarity, 60), category: CATEGORIES[c.category] ? c.category : '', number: str(c.number, 20), image: safeImage(c.image),
+        name: str(c.name) || 'ไม่มีชื่อ', set: str(c.set), setId: str(c.setId, 60) || null, setTotal: Math.floor(num(c.setTotal)) || null, rarity: str(c.rarity, 60), category: CATEGORIES[c.category] ? c.category : '', number: str(c.number, 20), image: safeImage(c.image),
         qty: whole(c.qty), prices, choice: prices.some((o) => keyOf(o) === c.choice) ? c.choice : defaultChoice(prices),
         priceAt: num(c.priceAt) || null, manual: money(c.manual), sold: money(c.sold),
         purchaseId: rounds.has(c.purchaseId) ? c.purchaseId : null,
@@ -217,6 +266,6 @@
     return s;
   }
 
-  return { KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
+  return { readNumbers, setsOfSize, nameScore, sameCopy, binder, normNumber, KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
     parseQuery, isPocketId, filterCards, safeImage, emptyState, normalize };
 });

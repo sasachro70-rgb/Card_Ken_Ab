@@ -1,12 +1,13 @@
 /* Page logic. Everything that comes from the network, storage or a backup is escaped before it is shown. */
 (function () {
   'use strict';
-  const C = window.CardsCore, Api = window.CardsApi;
+  const C = window.CardsCore, Api = window.CardsApi, Scan = window.CardsScan;
+  const { t, T, locale } = window.CardsText;
   const KEY = 'Card_Ken_Ab.v1', STALE = 12 * 3600e3;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const NET = 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่';
+  const NET = t('เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
 
   let state = C.emptyState();
   try { state = C.normalize(JSON.parse(localStorage.getItem(KEY))) || state; } catch (e) { /* unreadable → start empty */ }
@@ -16,31 +17,31 @@
   }
   const commit = () => { save(); render(); };
 
-  const fmt = (n, cur) => new Intl.NumberFormat('th-TH', { style: 'currency', currency: cur, currencyDisplay: cur === 'SEK' ? 'code' : 'narrowSymbol' }).format(Math.abs(n) < 0.005 ? 0 : n);
+  const fmt = (n, cur) => new Intl.NumberFormat(locale, { style: 'currency', currency: cur, currencyDisplay: cur === 'SEK' && locale === 'th-TH' ? 'code' : 'narrowSymbol' }).format(Math.abs(n) < 0.005 ? 0 : n);
   const show = (n) => fmt(n, state.currency);
-  const when = (t) => new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const when = (t) => new Date(t).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const conv = (amount, cur) => C.convert(amount, cur, state.currency, state.rates);
   const inMine = (amount, cur) => { const v = conv(amount, cur); return v === null ? fmt(amount, cur) : show(v); };
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const VARIANTS = { 'cardmarket|normal': 'แบบปกติของการ์ดนี้', 'cardmarket|holo': 'ฟอยล์ / Reverse', normal: 'ปกติ', holofoil: 'Holo', 'reverse-holofoil': 'Reverse holo' };
+  const VARIANTS = { 'cardmarket|normal': t('แบบปกติของการ์ดนี้'), 'cardmarket|holo': t('ฟอยล์ / Reverse'), normal: t('ปกติ'), holofoil: 'Holo', 'reverse-holofoil': 'Reverse holo' };
   const variantName = (o) => VARIANTS[C.keyOf(o)] || VARIANTS[o.variant] || o.variant;
 
-  const pct = (m) => (m > 0 ? '+' : '') + (m * 100).toLocaleString('th-TH', { maximumFractionDigits: 1 }) + '%';
-  const TREND = { up: '▲ ขึ้น ', down: '▼ ลง ', flat: 'ทรงตัว ' };
+  const pct = (m) => (m > 0 ? '+' : '') + (m * 100).toLocaleString(locale, { maximumFractionDigits: 1 }) + '%';
+  const TREND = { up: '▲ ' + t('ขึ้น') + ' ', down: '▼ ' + t('ลง') + ' ', flat: t('ทรงตัว') + ' ' };
   const moveText = (m) => { const d = C.direction(m); return m === null ? '' : `<b class="${d === 'flat' ? '' : d}">${TREND[d]}${pct(m)}</b>`; };
-  const options = (all, pairs, keep) => `<option value="">${all}</option>` + pairs.map(([v, t]) => `<option value="${esc(v)}"${v === keep ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const options = (all, pairs, keep) => `<option value="">${all}</option>` + pairs.map(([v, label]) => `<option value="${esc(v)}"${v === keep ? ' selected' : ''}>${esc(label)}</option>`).join('');
   const uniq = (list) => [...new Set(list.filter(Boolean))].sort();
   /* Keeps the chosen filter as long as it still exists. */
   const fill = (id, all, pairs) => { const v = $(id).value; $(id).innerHTML = options(all, pairs, v); };
 
   let toastTimer;
   function toast(text, undo) {
-    const t = $('toast'); clearTimeout(toastTimer); t.textContent = text;
+    const el = $('toast'); clearTimeout(toastTimer); el.textContent = text;
     if (undo) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'เลิกทำ';
-      b.onclick = () => { t.textContent = ''; undo(); }; t.append(b);
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = t('เลิกทำ');
+      b.onclick = () => { el.textContent = ''; undo(); }; el.append(b);
     }
-    toastTimer = setTimeout(() => { t.textContent = ''; }, undo ? 8000 : 4000);
+    toastTimer = setTimeout(() => { el.textContent = ''; }, undo ? 8000 : 4000);
   }
   /* Restores only the two lists, so a price or rate update in the meantime is kept. */
   function removeWithUndo(text, change) {
@@ -53,31 +54,31 @@
   const tone = (n) => (n > 0.005 ? 'up' : n < -0.005 ? 'down' : '');
   const picture = (card) => {
     const src = C.safeImage(card.image);
-    return `<span class="pic">ไม่มีรูป${src ? `<img src="${esc(src)}/low.webp" alt="" loading="lazy">` : ''}</span>`;
+    return `<span class="pic">${t('ไม่มีรูป')}${src ? `<img src="${esc(src)}/low.webp" alt="" loading="lazy">` : ''}</span>`;
   };
 
   function renderSummary() {
     const s = C.summarize(state), max = Math.max(s.cost, s.value) || 1;
     const empty = !state.purchases.length && !state.cards.length;
-    const verdict = empty ? 'เริ่มจากใส่แพ็คที่ซื้อในหมวดแพ็ค แล้วเพิ่มการ์ดที่ได้' : s.profit > 0.005 ? 'กำไร' : s.profit < -0.005 ? 'ขาดทุน' : 'เท่าทุน';
-    const share = s.percent === null || empty ? '' : ` ${Math.abs(s.percent).toLocaleString('th-TH', { maximumFractionDigits: 1 })}%`;
+    const verdict = empty ? t('เริ่มจากใส่แพ็คที่ซื้อในหมวดแพ็ค แล้วเพิ่มการ์ดที่ได้') : s.profit > 0.005 ? t('กำไร') : s.profit < -0.005 ? t('ขาดทุน') : t('เท่าทุน');
+    const share = s.percent === null || empty ? '' : ` ${Math.abs(s.percent).toLocaleString(locale, { maximumFractionDigits: 1 })}%`;
     const warn = [], g = C.groupMovement(state.cards, state.days, state.currency, state.rates);
-    if (s.sealedUnpriced) warn.push(`แพ็คที่ยังไม่เปิด ${s.sealedUnpriced} แพ็คยังไม่มีราคาตอนนี้ จึงยังไม่รวมในมูลค่า`);
-    if (s.unpriced) warn.push(`การ์ด ${s.unpriced} ใบยังไม่มีราคา จึงยังไม่รวมในมูลค่า แตะการ์ดเพื่อใส่ราคาเอง`);
-    if (s.unconverted) warn.push(`${s.unconverted} รายการแปลงเป็น ${state.currency} ไม่ได้และยังไม่ถูกนับ เพราะไม่มีอัตราแลกเปลี่ยน ดึงหรือใส่ได้ท้ายหน้า`);
+    if (s.sealedUnpriced) warn.push(T`แพ็คที่ยังไม่เปิด ${s.sealedUnpriced} แพ็คยังไม่มีราคาตอนนี้ จึงยังไม่รวมในมูลค่า`);
+    if (s.unpriced) warn.push(T`การ์ด ${s.unpriced} ใบยังไม่มีราคา จึงยังไม่รวมในมูลค่า แตะการ์ดเพื่อใส่ราคาเอง`);
+    if (s.unconverted) warn.push(T`${s.unconverted} รายการแปลงเป็น ${state.currency} ไม่ได้และยังไม่ถูกนับ เพราะไม่มีอัตราแลกเปลี่ยน ดึงหรือใส่ได้ท้ายหน้า`);
     $('summary').innerHTML = `
       <div><p class="verdict">${verdict}${share}</p><p class="big">${show(Math.abs(s.profit))}</p></div>
-      <div class="bars"><div><p><span>จ่ายไป</span><b>${show(s.cost)}</b></p><i style="width:${(s.cost / max) * 100}%"></i></div>
-      <div class="val"><p><span>มูลค่าตอนนี้</span><b>${show(s.value)}</b></p><i style="width:${(s.value / max) * 100}%"></i></div></div>
-      ${empty ? '' : `<dl class="facts"><div><dt>ซื้อไป</dt><dd>${s.packs} แพ็ค</dd></div>
-      ${s.packs ? `<div><dt>ต้นทุนต่อแพ็ค</dt><dd>${show(s.costPerPack)}</dd></div><div><dt>ได้คืนต่อแพ็ค</dt><dd>${show(s.valuePerPack)}</dd></div>` : ''}
-      ${g ? `<div><dt>เทียบเฉลี่ย ${state.days} วัน</dt><dd>${C.direction(g.pct) === 'flat' ? 'ทรงตัว' : g.delta > 0 ? '▲ ขึ้น' : '▼ ลง'} ${show(Math.abs(g.delta))} (${pct(g.pct)})</dd></div>` : ''}
-      <div><dt>ขายแล้ว</dt><dd>${show(s.sold)}</dd></div></dl>`}
+      <div class="bars"><div><p><span>${t('จ่ายไป')}</span><b>${show(s.cost)}</b></p><i style="width:${(s.cost / max) * 100}%"></i></div>
+      <div class="val"><p><span>${t('มูลค่าตอนนี้')}</span><b>${show(s.value)}</b></p><i style="width:${(s.value / max) * 100}%"></i></div></div>
+      ${empty ? '' : `<dl class="facts"><div><dt>${t('ซื้อไป')}</dt><dd>${T`${s.packs} แพ็ค`}</dd></div>
+      ${s.packs ? `<div><dt>${t('ต้นทุนต่อแพ็ค')}</dt><dd>${show(s.costPerPack)}</dd></div><div><dt>${t('ได้คืนต่อแพ็ค')}</dt><dd>${show(s.valuePerPack)}</dd></div>` : ''}
+      ${g ? `<div><dt>${T`เทียบเฉลี่ย ${state.days} วัน`}</dt><dd>${C.direction(g.pct) === 'flat' ? t('ทรงตัว') : g.delta > 0 ? '▲ ' + t('ขึ้น') : '▼ ' + t('ลง')} ${show(Math.abs(g.delta))} (${pct(g.pct)})</dd></div>` : ''}
+      <div><dt>${t('ขายแล้ว')}</dt><dd>${show(s.sold)}</dd></div></dl>`}
       ${warn.length ? `<p class="warn">${warn.join('<br>')}</p>` : ''}`;
   }
 
   function renderPurchases() {
-    fill('pKind', 'ทุกหมวด', C.KINDS.map((k) => [k, k]));
+    fill('pKind', t('ทุกหมวด'), C.KINDS.map((k) => [k, t(k)]));
     const kind = $('pKind').value, sort = $('pSort').value;
     const rows = state.purchases.filter((p) => !kind || p.kind === kind).map((p) => ({
       p, s: C.summarize(state, p.id), g: C.groupMovement(state.cards.filter((c) => c.purchaseId === p.id), state.days, state.currency, state.rates),
@@ -85,41 +86,52 @@
     if (sort === 'profit') rows.sort((a, b) => b.s.profit - a.s.profit);
     else if (sort === 'up') { const m = (r) => (r.g ? r.g.pct : r.seal === null ? -Infinity : r.seal); rows.sort((a, b) => (m(b) > m(a) ? 1 : m(b) < m(a) ? -1 : 0)); }
     else rows.sort((a, b) => b.p.date.localeCompare(a.p.date));
-    $('purchases').innerHTML = rows.map(({ p, s, g, seal }) => `<li><div class="row between"><h3>${esc(p.name)}</h3><b class="${s.unpriced || s.sealedUnpriced || s.unconverted ? '' : tone(s.profit)}">${s.unconverted ? 'ไม่มีอัตราแลกเปลี่ยน' : (s.profit > 0.005 ? 'กำไร ' : s.profit < -0.005 ? 'ขาดทุน ' : 'เท่าทุน ') + show(Math.abs(s.profit))}</b></div>
-        <p>${p.packs} แพ็ค × ${fmt(p.pricePerPack, p.currency)}${p.extra ? ' + ' + fmt(p.extra, p.currency) : ''} = ${fmt(C.purchaseCost(p), p.currency)}</p>
-        ${g ? `<p>การ์ดจากแพ็คนี้ ${moveText(g.pct)} เทียบเฉลี่ย ${state.days} วัน</p>` : ''}
-        ${p.sealed ? `<p>ยังไม่เปิด ${p.sealed} แพ็ค ${seal === null ? (p.sealedPrice ? '' : 'ยังไม่มีราคาตอนนี้') : moveText(seal) + ' จากราคาที่ซื้อ'}</p>` : ''}
-        <p class="small">${[p.kind, p.setName !== p.name ? p.setName : '', p.date ? new Date(p.date + 'T00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) : '', `การ์ด ${s.copies} ใบ${s.unpriced ? ` (${s.unpriced} ใบยังไม่มีราคา)` : ''}`].filter(Boolean).map(esc).join(' · ')}</p>
-        <div class="links">${p.setId ? `<button type="button" class="link" data-market="${esc(p.id)}">ใบไหนในชุดนี้กำลังขึ้น</button>` : ''}<button type="button" class="link" data-edit="${esc(p.id)}">แก้ไข</button><button type="button" class="link" data-del="${esc(p.id)}">ลบ</button></div></li>`)
-      .join('') || `<li class="empty">${state.purchases.length ? 'ไม่มีแพ็คในหมวดนี้' : 'ยังไม่มีแพ็ค'}</li>`;
+    $('purchases').innerHTML = rows.map(({ p, s, g, seal }) => `<li><div class="row between"><h3>${esc(p.name)}</h3><b class="${s.unpriced || s.sealedUnpriced || s.unconverted ? '' : tone(s.profit)}">${s.unconverted ? t('ไม่มีอัตราแลกเปลี่ยน') : (s.profit > 0.005 ? t('กำไร') + ' ' : s.profit < -0.005 ? t('ขาดทุน') + ' ' : t('เท่าทุน') + ' ') + show(Math.abs(s.profit))}</b></div>
+        <p>${T`${p.packs} แพ็ค`} × ${fmt(p.pricePerPack, p.currency)}${p.extra ? ' + ' + fmt(p.extra, p.currency) : ''} = ${fmt(C.purchaseCost(p), p.currency)}</p>
+        ${g ? `<p>${t('การ์ดจากแพ็คนี้')} ${moveText(g.pct)} ${T`เทียบเฉลี่ย ${state.days} วัน`}</p>` : ''}
+        ${p.sealed ? `<p>${T`ยังไม่เปิด ${p.sealed} แพ็ค`} ${seal === null ? (p.sealedPrice ? '' : t('ยังไม่มีราคาตอนนี้')) : moveText(seal) + ' ' + t('จากราคาที่ซื้อ')}</p>` : ''}
+        <p class="small">${[t(p.kind), p.setName !== p.name ? p.setName : '', p.date ? new Date(p.date + 'T00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '', T`การ์ด ${s.copies} ใบ` + (s.unpriced ? ' ' + T`(${s.unpriced} ใบยังไม่มีราคา)` : '')].filter(Boolean).map(esc).join(' · ')}</p>
+        <div class="links">${p.setId ? `<button type="button" class="link" data-market="${esc(p.id)}">${t('ใบไหนในชุดนี้กำลังขึ้น')}</button>` : ''}<button type="button" class="link" data-edit="${esc(p.id)}">${t('แก้ไข')}</button><button type="button" class="link" data-del="${esc(p.id)}">${t('ลบ')}</button></div></li>`)
+      .join('') || `<li class="empty">${state.purchases.length ? t('ไม่มีแพ็คในหมวดนี้') : t('ยังไม่มีแพ็ค')}</li>`;
   }
 
   const byMove = (dir) => (a, b) => {
     const x = C.movement(a, state.days), y = C.movement(b, state.days);
     return x === null ? (y === null ? 0 : 1) : y === null ? -1 : (y - x) * dir;
   };
-  const catPairs = (list) => uniq(list.map((c) => c.category)).map((k) => [k, C.CATEGORIES[k] || k]);
+  const catPairs = (list) => uniq(list.map((c) => c.category)).map((k) => [k, t(C.CATEGORIES[k] || k)]);
   const rarityPairs = (list) => uniq(list.map((c) => c.rarity)).map((k) => [k, k]);
 
   function renderCards() {
     const all = state.cards;
-    fill('fCat', 'ทุกประเภท', catPairs(all)); fill('fRarity', 'ทุกระดับ', rarityPairs(all)); fill('fSet', 'ทุกชุด', uniq(all.map((c) => c.set)).map((k) => [k, k]));
-    fill('fRound', 'ทุกแพ็ค', state.purchases.map((p) => [p.id, p.name]).concat([['-', 'ไม่ระบุแพ็ค']]));
+    fill('fCat', t('ทุกประเภท'), catPairs(all)); fill('fRarity', t('ทุกระดับ'), rarityPairs(all)); fill('fSet', t('ทุกชุด'), uniq(all.map((c) => c.set)).map((k) => [k, k]));
+    fill('fRound', t('ทุกแพ็ค'), state.purchases.map((p) => [p.id, p.name]).concat([['-', t('ไม่ระบุแพ็ค')]]));
     const f = { move: $('fMove').value, cat: $('fCat').value, rarity: $('fRarity').value, set: $('fSet').value, round: $('fRound').value, sort: $('fSort').value };
     const total = (c) => { const u = C.unitPrice(c); return u ? conv(u.amount * c.qty, u.currency) || 0 : -1; };
     const list = all.filter((c) => (!f.move || C.direction(C.movement(c, state.days)) === f.move) && (!f.cat || c.category === f.cat) && (!f.rarity || c.rarity === f.rarity)
       && (!f.set || c.set === f.set) && (!f.round || (c.purchaseId || '-') === f.round));
-    list.sort(f.sort === 'up' ? byMove(1) : f.sort === 'down' ? byMove(-1) : f.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => total(b) - total(a));
+    const order = { up: byMove(1), down: byMove(-1), name: (a, b) => a.name.localeCompare(b.name), value: (a, b) => total(b) - total(a) }[f.sort];
     const copies = list.reduce((n, c) => n + c.qty, 0), worth = list.reduce((n, c) => n + Math.max(0, total(c)), 0);
     const times = list.filter((c) => c.priceAt && !c.manual && !c.sold).map((c) => c.priceAt);
-    $('cardCount').innerHTML = copies ? `${copies} ใบ รวม <b>${show(worth)}</b>${times.length ? ` <span class="small">ราคาอัปเดตเมื่อ ${when(Math.min(...times))}</span>` : ''}` : '';
+    $('cardCount').innerHTML = copies ? `${T`${copies} ใบ`} <b>${show(worth)}</b>${times.length ? ` <span class="small">${T`ราคาอัปเดตเมื่อ ${when(Math.min(...times))}`}</span>` : ''}` : '';
     $('refresh').hidden = !all.some((c) => c.apiId); $('cardFilters').hidden = !all.length;
-    $('cards').innerHTML = list.map((c) => {
+    const tile = (c) => {
       const u = C.unitPrice(c);
-      const from = !u ? '' : u.kind === 'sold' ? 'ขายแล้ว' : u.kind === 'manual' ? 'ราคาที่ใส่เอง' : C.SOURCES[u.source] + ' · ' + variantName(u);
+      const from = !u ? '' : u.kind === 'sold' ? t('ขายแล้ว') : u.kind === 'manual' ? t('ราคาที่ใส่เอง') : C.SOURCES[u.source] + ' · ' + variantName(u);
       return `<li><button type="button" class="tile" data-card="${esc(c.id)}">${picture(c)}<span class="n">${esc(c.name)}${c.qty > 1 ? ' × ' + c.qty : ''}</span>
-        <span class="s">${esc([c.set, c.number, c.rarity].filter(Boolean).join(' · '))}</span><b>${u ? inMine(u.amount * c.qty, u.currency) : 'ยังไม่มีราคา'}</b><span class="mv">${moveText(C.movement(c, state.days))}</span><span class="s">${esc(from)}</span></button></li>`;
-    }).join('') || `<li class="empty">${all.length ? 'ไม่มีการ์ดที่ตรงกับตัวกรองนี้' : 'ยังไม่มีการ์ด ค้นหาชื่อการ์ดด้านบนแล้วแตะเพื่อเพิ่ม'}</li>`;
+        <span class="s">${esc([state.grouped ? '' : c.set, c.number, c.rarity].filter(Boolean).join(' · '))}</span><b>${u ? inMine(u.amount * c.qty, u.currency) : t('ยังไม่มีราคา')}</b><span class="mv">${moveText(C.movement(c, state.days))}</span><span class="s">${esc(from)}</span></button></li>`;
+    };
+    const groups = C.binder(list), shelf = (cards) => `<ul class="plain grid">${(order ? cards.slice().sort(order) : cards).map(tile).join('')}</ul>`;
+    /* How complete a set is comes from the whole collection, not from what the filters leave visible. */
+    const owned = state.grouped ? new Map(C.binder(all).map((g) => [g.key, g])) : null;
+    $('fGroup').value = state.grouped ? 'set' : '';
+    $('cards').innerHTML = !list.length ? `<p class="empty">${all.length ? t('ไม่มีการ์ดที่ตรงกับตัวกรองนี้') : t('ยังไม่มีการ์ด ถ่ายรูปการ์ด หรือค้นหาชื่อด้านบนแล้วแตะเพื่อเพิ่ม')}</p>`
+      : !state.grouped ? shelf(groups.flatMap((g) => g.cards))
+      : groups.map((g) => {
+        const o = owned.get(g.key), sum = g.cards.reduce((n, c) => n + Math.max(0, total(c)), 0);
+        return `<section class="album"><div class="row between"><h3>${esc(g.name || t('ไม่ระบุชุด'))}${g.setId && g.lang !== 'en' ? ` <span class="small">${esc(LANGNAME[g.lang])}</span>` : ''}</h3><b>${show(sum)}</b></div>
+          ${o.total ? `<p class="small">${T`สะสมแล้ว ${o.unique} จาก ${o.total} แบบ`}</p><progress max="${o.total}" value="${o.unique}"></progress>` : ''}${shelf(g.cards)}</section>`;
+      }).join('');
   }
 
   /* ---------- market: one set at a time ---------- */
@@ -128,24 +140,24 @@
   function renderMarket() {
     $('mBody').hidden = !market;
     if (market) {
-      fill('mCat', 'ทุกประเภท', catPairs(market.cards)); fill('mRarity', 'ทุกระดับ', rarityPairs(market.cards));
+      fill('mCat', t('ทุกประเภท'), catPairs(market.cards)); fill('mRarity', t('ทุกระดับ'), rarityPairs(market.cards));
       const g = C.groupMovement(market.cards, state.days, 'EUR', {});
-      $('mStatus').innerHTML = `<h3>${esc(market.name)}</h3>${g ? `<p class="big ${C.direction(g.pct) === 'flat' ? '' : tone(g.delta)}">${TREND[C.direction(g.pct)]}${pct(g.pct)}</p><p>มูลค่ารวมของการ์ดแบบปกติทุกใบ ใบละหนึ่ง คือ ${inMine(g.now, 'EUR')} เทียบกับเฉลี่ย ${state.days} วัน มี ${g.up} ใบขึ้น ${g.down} ใบลง จาก ${g.covered} ใบที่มีราคา</p>` : '<p>ชุดนี้ยังไม่มีข้อมูลราคา</p>'}${market.failed ? `<p class="small">ดึงไม่สำเร็จ ${market.failed} ใบ กดดูราคาทั้งชุดอีกครั้งเพื่อลองใหม่</p>` : ''}`;
+      $('mStatus').innerHTML = `<h3>${esc(market.name)}</h3>${g ? `<p class="big ${C.direction(g.pct) === 'flat' ? '' : tone(g.delta)}">${TREND[C.direction(g.pct)]}${pct(g.pct)}</p><p>${T`มูลค่ารวมของการ์ดแบบปกติทุกใบ ใบละหนึ่ง คือ ${inMine(g.now, 'EUR')} เทียบกับเฉลี่ย ${state.days} วัน มี ${g.up} ใบขึ้น ${g.down} ใบลง จาก ${g.covered} ใบที่มีราคา`}</p>` : `<p>${t('ชุดนี้ยังไม่มีข้อมูลราคา')}</p>`}${market.failed ? `<p class="small">${T`ดึงไม่สำเร็จ ${market.failed} ใบ กดดูราคาทั้งชุดอีกครั้งเพื่อลองใหม่`}</p>` : ''}`;
       const move = $('mMove').value, cat = $('mCat').value, rarity = $('mRarity').value, min = +$('mMin').value;
       const eur = (c) => { const u = C.unitPrice(c); return u && u.currency === 'EUR' ? u.amount : 0; };
       const list = market.cards.filter((c) => eur(c) > 0 && eur(c) >= min && (!move || C.direction(C.movement(c, state.days)) === move) && (!cat || c.category === cat) && (!rarity || c.rarity === rarity)).sort(byMove(move === 'down' ? -1 : 1));
       $('mCards').innerHTML = list.map((c) => `<li><button type="button" class="tile" data-found="${esc(c.apiId)}" data-lang="${esc(c.lang)}">${picture(c)}<span class="n">${esc(c.name)}</span><span class="s">${esc([c.number, c.rarity].filter(Boolean).join(' · '))}</span><b>${inMine(eur(c), 'EUR')}</b><span class="mv">${moveText(C.movement(c, state.days))}</span></button></li>`).join('')
-        || '<li class="empty">ไม่มีการ์ดที่ตรงกับตัวกรอง ลองลดราคาขั้นต่ำหรือเลือกแนวโน้มอื่น</li>';
+        || `<li class="empty">${t('ไม่มีการ์ดที่ตรงกับตัวกรอง ลองลดราคาขั้นต่ำหรือเลือกแนวโน้มอื่น')}</li>`;
     }
     const k = state.days === 7 ? 'p7' : 'p30', rows = state.scans.filter((x) => x[k] !== null).sort((a, b) => b[k] - a[k]);
-    $('scans').innerHTML = rows.length ? `<h3>เปรียบเทียบชุดที่ดูแล้ว</h3><p class="small">เรียงจากชุดที่มูลค่าขึ้นมากสุด เทียบเฉลี่ย ${state.days} วัน</p>` + rows.map((x) => `<button type="button" data-lang="${esc(x.lang)}" data-set="${esc(x.id)}"><span>${esc(x.name)}</span>${moveText(x[k])}<span class="small">${esc(LANGNAME[x.lang])} · ดูเมื่อ ${when(x.at)}</span><b>${inMine(x.eur, 'EUR')}</b></button>`).join('') : '';
+    $('scans').innerHTML = rows.length ? `<h3>${t('เปรียบเทียบชุดที่ดูแล้ว')}</h3><p class="small">${T`เรียงจากชุดที่มูลค่าขึ้นมากสุด เทียบเฉลี่ย ${state.days} วัน`}</p>` + rows.map((x) => `<button type="button" data-lang="${esc(x.lang)}" data-set="${esc(x.id)}"><span>${esc(x.name)}</span>${moveText(x[k])}<span class="small">${esc(LANGNAME[x.lang])} · ${T`ดูเมื่อ ${when(x.at)}`}</span><b>${inMine(x.eur, 'EUR')}</b></button>`).join('') : '';
   }
-  const LANGNAME = { en: 'อังกฤษ', ja: 'ญี่ปุ่น', th: 'ไทย' };
+  const LANGNAME = { en: t('อังกฤษ'), ja: t('ญี่ปุ่น'), th: t('ไทย') };
   async function openMarket(lang, id, name) {
     const no = ++scanNo, key = lang + '/' + id, cached = marketCache[key];
     if (cached && !cached.failed && Date.now() - cached.at < STALE) { market = cached; renderMarket(); return; }
     market = null; renderMarket();
-    const bar = (d, t) => { if (no === scanNo) $('mStatus').innerHTML = `<p>กำลังดึงราคา ${esc(name)}${t ? ` ${d}/${t} ใบ` : ''}</p><progress max="${t || 1}" value="${d}"></progress>`; };
+    const bar = (d, n) => { if (no === scanNo) $('mStatus').innerHTML = `<p>${t('กำลังดึงราคา')} ${esc(name)}${n ? ` ${d}/${n}` : ''}</p><progress max="${n || 1}" value="${d}"></progress>`; };
     bar(0, 0);
     try {
       const r = await Api.scan(lang, id, bar, () => no !== scanNo);
@@ -165,8 +177,8 @@
   function renderRates() {
     const r = state.rates;
     $('rateInfo').textContent = r.THB && r.USD
-      ? `1 EUR = ${r.SEK ? r.SEK.toFixed(2) + ' โครนา = ' : ''}${r.THB.toFixed(2)} บาท${r.SEK ? `, 1 USD = ${(r.SEK / r.USD).toFixed(2)} โครนา, 1 SEK = ${(r.THB / r.SEK).toFixed(2)} บาท` : ''} (${state.ratesManual ? 'ใส่เอง' : 'อัปเดต ' + when(state.ratesAt)})`
-      : 'ยังไม่มีอัตราแลกเปลี่ยน';
+      ? `1 EUR = ${r.SEK ? r.SEK.toFixed(2) + ' SEK = ' : ''}${r.THB.toFixed(2)} THB${r.SEK ? `, 1 USD = ${(r.SEK / r.USD).toFixed(2)} SEK, 1 SEK = ${(r.THB / r.SEK).toFixed(2)} THB` : ''} (${state.ratesManual ? t('ใส่เอง') : T`อัปเดต ${when(state.ratesAt)}`})`
+      : t('ยังไม่มีอัตราแลกเปลี่ยน');
     for (const c of ['THB', 'SEK', 'USD']) if (document.activeElement !== $('rate' + c)) $('rate' + c).value = r[c] ? +r[c].toFixed(4) : '';
   }
   function render() { $('currency').value = state.currency; $('days').value = state.days; renderSummary(); renderPurchases(); renderCards(); renderMarket(); renderRates(); }
@@ -177,37 +189,37 @@
   const pickedName = (id) => { const o = $(id).selectedOptions[0]; return (o && o.value && o.dataset.name) || ''; };
   function buyTotal() {
     const n = numOf('buyPacks') * numOf('buyPrice') + numOf('buyExtra');
-    $('buyTotal').textContent = n ? 'รวม ' + fmt(n, $('buyCurrency').value) : '';
+    $('buyTotal').textContent = n ? T`รวม ${fmt(n, $('buyCurrency').value)}` : '';
     $('buySealed').max = Math.max(1, Math.floor(numOf('buyPacks'))) || '';
   }
   function resetBuy() {
     const last = state.purchases[0];
     editing = null; $('buyForm').reset(); $('buyCurrency').value = last ? last.currency : state.currency;
     $('buyLang').value = last ? last.lang : state.lang; fillSets('buyLang', 'buySet');
-    $('buyDate').value = today(); $('buySave').textContent = 'เพิ่มแพ็ค'; $('buyCancel').hidden = true; buyTotal();
+    $('buyDate').value = today(); $('buySave').textContent = t('เพิ่มแพ็ค'); $('buyCancel').hidden = true; buyTotal();
   }
-  $('buyKind').innerHTML = C.KINDS.map((k) => `<option>${k}</option>`).join('');
+  $('buyKind').innerHTML = C.KINDS.map((k) => `<option value="${k}">${t(k)}</option>`).join('');
   $('buyForm').addEventListener('input', buyTotal);
   $('buyCancel').onclick = resetBuy;
   $('buyForm').onsubmit = (e) => {
     e.preventDefault();
     const setName = pickedName('buySet'), packs = Math.max(1, Math.floor(numOf('buyPacks')));
     const p = {
-      id: editing || newId(), name: $('buyName').value.trim() || setName || 'แพ็คที่ซื้อ ' + (state.purchases.length + 1), date: $('buyDate').value,
+      id: editing || newId(), name: $('buyName').value.trim() || setName || T`แพ็คที่ซื้อ ${state.purchases.length + 1}`, date: $('buyDate').value,
       packs, pricePerPack: numOf('buyPrice'), extra: numOf('buyExtra'), currency: $('buyCurrency').value,
       kind: $('buyKind').value, setId: $('buySet').value || null, setName, lang: $('buyLang').value,
       sealed: Math.min(packs, Math.floor(numOf('buySealed'))), sealedPrice: numOf('buySealedPrice') || null,
     };
     const i = state.purchases.findIndex((x) => x.id === editing);
     if (i >= 0) state.purchases[i] = p; else state.purchases.unshift(p);
-    commit(); toast(i >= 0 ? 'บันทึกแพ็คแล้ว' : 'เพิ่มแพ็คแล้ว'); resetBuy();
+    commit(); toast(i >= 0 ? t('บันทึกแพ็คแล้ว') : t('เพิ่มแพ็คแล้ว')); resetBuy();
   };
   $('purchases').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const p = state.purchases.find((x) => x.id === (b.dataset.edit || b.dataset.del || b.dataset.market)); if (!p) return;
     if (b.dataset.market) { showTab('market'); pickMarket(p.lang, p.setId, p.setName || p.name); return; }
     if (b.dataset.del) {
-      removeWithUndo('ลบแพ็คแล้ว การ์ดที่ได้ยังอยู่', () => {
+      removeWithUndo(t('ลบแพ็คแล้ว การ์ดที่ได้ยังอยู่'), () => {
         state.purchases = state.purchases.filter((x) => x !== p);
         state.cards.forEach((c) => { if (c.purchaseId === p.id) c.purchaseId = null; });
       });
@@ -217,7 +229,7 @@
     editing = p.id; $('buyKind').value = p.kind; $('buyLang').value = p.lang; fillSets('buyLang', 'buySet', p.setId, p.setName);
     $('buySealed').value = p.sealed || ''; $('buySealedPrice').value = p.sealedPrice || '';
     $('buyName').value = p.name; $('buyPacks').value = p.packs; $('buyPrice').value = p.pricePerPack; $('buyExtra').value = p.extra || '';
-    $('buyCurrency').value = p.currency; $('buyDate').value = p.date; $('buySave').textContent = 'บันทึก'; $('buyCancel').hidden = false;
+    $('buyCurrency').value = p.currency; $('buyDate').value = p.date; $('buySave').textContent = t('บันทึก'); $('buyCancel').hidden = false;
     buyTotal(); $('buyName').focus();
   };
 
@@ -226,7 +238,7 @@
   const setLists = {}, setTicket = {};
   /* `keep` stays selectable even when the list cannot be loaded, so editing offline never drops a pack's set. */
   async function fillSets(langId, setId, keep, keepName) {
-    const lang = $(langId).value, none = setId === 'set' ? 'ทุกชุด' : setId === 'mSet' ? 'เลือกชุด' : 'ไม่ระบุ', ticket = setTicket[setId] = {};
+    const lang = $(langId).value, none = setId === 'set' ? t('ทุกชุด') : setId === 'mSet' ? t('เลือกชุด') : setId === 'sSet' ? t('ไม่รู้ ให้แอปหาให้') : t('ไม่ระบุ'), ticket = setTicket[setId] = {};
     const option = (id, name, text) => `<option value="${esc(id)}" data-name="${esc(name)}">${esc(text)}</option>`;
     $(setId).innerHTML = `<option value="">${none}</option>` + (keep ? option(keep, keepName, keepName) : ''); if (keep) $(setId).value = keep;
     try {
@@ -237,17 +249,17 @@
       $(setId).value = now;
     } catch (e) { delete setLists[lang]; }
   }
-  const message = (t) => { $('results').innerHTML = `<p class="empty" role="status">${esc(t)}</p>`; };
+  const message = (text) => { $('results').innerHTML = `<p class="empty" role="status">${esc(text)}</p>`; };
   async function runSearch() {
     const text = $('q').value.trim(), setId = $('set').value, lang = $('lang').value, no = ++searchNo;
-    if (!setId && !C.parseQuery(text).name) return message(text ? 'ใส่ชื่อการ์ดด้วย หรือเลือกชุดก่อนถ้าจะค้นด้วยเลขอย่างเดียว' : 'พิมพ์ชื่อการ์ด หรือเลือกชุดการ์ดก่อน');
-    message('กำลังค้นหา…');
+    if (!setId && !C.parseQuery(text).name) return message(text ? t('ใส่ชื่อการ์ดด้วย หรือเลือกชุดก่อนถ้าจะค้นด้วยเลขอย่างเดียว') : t('พิมพ์ชื่อการ์ด หรือเลือกชุดการ์ดก่อน'));
+    message(t('กำลังค้นหา…'));
     try {
       const list = await Api.search(lang, text, setId);
       if (no !== searchNo) return;
-      if (!list.length) return message('ไม่พบการ์ด ลองพิมพ์ชื่อให้สั้นลง หรือตรวจภาษาการ์ดและชุดที่เลือก');
+      if (!list.length) return message(t('ไม่พบการ์ด ลองพิมพ์ชื่อให้สั้นลง หรือตรวจภาษาการ์ดและชุดที่เลือก'));
       const LIMIT = 300;
-      $('results').innerHTML = `<div class="found"><div class="row between"><p>พบ ${list.length} ใบ${list.length > LIMIT ? ` แสดง ${LIMIT} ใบแรก` : ''} แตะเพื่อดูราคา</p><button type="button" class="link" id="closeFound">ปิดผลค้นหา</button></div>
+      $('results').innerHTML = `<div class="found"><div class="row between"><p>${T`พบ ${list.length} ใบ แตะเพื่อดูราคา`}${list.length > LIMIT ? ' ' + T`แสดง ${LIMIT} ใบแรก` : ''}</p><button type="button" class="link" id="closeFound">${t('ปิดผลค้นหา')}</button></div>
         <ul class="plain grid">${list.slice(0, LIMIT).map((c) => `<li><button type="button" class="tile" data-found="${esc(c.id)}" data-lang="${esc(lang)}">${picture(c)}<span class="n">${esc(c.name)}</span><span class="s">${esc(c.id)}</span></button></li>`).join('')}</ul></div>`;
     } catch (e) { if (no === searchNo) message(NET); }
   }
@@ -259,23 +271,27 @@
   $('mLang').onchange = () => fillSets('mLang', 'mSet');
   $('marketForm').onsubmit = (e) => {
     e.preventDefault();
-    if (!$('mSet').value) { fillSets('mLang', 'mSet'); $('mStatus').innerHTML = '<p class="empty">เลือกชุดการ์ดก่อน</p>'; return; }
+    if (!$('mSet').value) { fillSets('mLang', 'mSet'); $('mStatus').innerHTML = `<p class="empty">${t('เลือกชุดการ์ดก่อน')}</p>`; return; }
     openMarket($('mLang').value, $('mSet').value, pickedName('mSet'));
   };
   $('scans').onclick = (e) => { const b = e.target.closest('[data-set]'); if (b) { pickMarket(b.dataset.lang, b.dataset.set, b.firstElementChild.textContent); $('mStatus').scrollIntoView({ block: 'center' }); } };
   for (const id of ['mMove', 'mCat', 'mRarity', 'mMin']) $(id).onchange = renderMarket;
   for (const id of ['fMove', 'fCat', 'fRarity', 'fSet', 'fRound', 'fSort']) $(id).onchange = renderCards;
+  $('fGroup').onchange = () => { state.grouped = !!$('fGroup').value; save(); renderCards(); };
   for (const id of ['pKind', 'pSort']) $(id).onchange = renderPurchases;
+  $('ui').value = window.CardsText.lang;
+  $('ui').onchange = () => { window.CardsText.set($('ui').value); location.reload(); };
   $('days').onchange = () => { state.days = +$('days').value; commit(); };
 
-  const TABS = ['cards', 'packs', 'market'];
+  const TABS = ['cards', 'packs', 'scan', 'market'];
   function showTab(name) {
-    for (const t of TABS) { const on = t === name; $('p-' + t).hidden = !on; $('tab-' + t).setAttribute('aria-selected', on); $('tab-' + t).tabIndex = on ? 0 : -1; }
+    for (const x of TABS) { const on = x === name; $('p-' + x).hidden = !on; $('tab-' + x).setAttribute('aria-selected', on); $('tab-' + x).tabIndex = on ? 0 : -1; }
+    if (name === 'scan') fillScan(); else stopCamera();
     if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
   }
-  TABS.forEach((t, i) => {
-    $('tab-' + t).onclick = () => showTab(t);
-    $('tab-' + t).onkeydown = (e) => {
+  TABS.forEach((x, i) => {
+    $('tab-' + x).onclick = () => showTab(x);
+    $('tab-' + x).onkeydown = (e) => {
       const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
       const n = TABS[(i + d + TABS.length) % TABS.length]; showTab(n); $('tab-' + n).focus();
     };
@@ -302,7 +318,7 @@
 
   /* ---------- card dialog ---------- */
   let current = null, isNew = false;
-  const curSelect = (id, v) => `<select id="${id}" aria-label="สกุลเงิน">${C.CURRENCIES.map((c) => `<option${c === v ? ' selected' : ''}>${c}</option>`).join('')}</select>`;
+  const curSelect = (id, v) => `<select id="${id}" aria-label="${t('สกุลเงิน')}">${C.CURRENCIES.map((c) => `<option${c === v ? ' selected' : ''}>${c}</option>`).join('')}</select>`;
   const amountRow = (id, label, m, hint) => `<div class="full pair row"><label>${label}<input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${m ? m.amount : ''}" placeholder="${hint}"></label>${curSelect(id + 'Cur', m ? m.currency : state.currency)}</div>`;
 
   function openCard(card, fresh) {
@@ -310,15 +326,15 @@
     const q = encodeURIComponent([card.name, card.number].filter(Boolean).join(' '));
     const prices = card.prices.map((o) => `<label class="opt"><input type="radio" name="choice" value="${esc(C.keyOf(o))}"${C.keyOf(o) === card.choice ? ' checked' : ''}><span>${C.SOURCES[o.source]} · ${esc(variantName(o))}</span><b>${inMine(o.amount, o.currency)}${o.currency !== state.currency ? `<br><span class="small">${fmt(o.amount, o.currency)}</span>` : ''}</b></label>`).join('');
     $('cardForm').innerHTML = `${picture(card)}
-      <div>${card.apiId ? `<h2 id="dlgTitle">${esc(card.name)}</h2><p>${esc(card.set)}</p><p class="small">${esc(['เลข ' + card.number, card.rarity, C.CATEGORIES[card.category]].filter(Boolean).join(' · '))}</p>`
-        : `<h2 id="dlgTitle">การ์ดที่ใส่เอง</h2><label>ชื่อการ์ด<input id="cName" maxlength="200" value="${esc(card.name)}"></label>`}
-        ${card.apiId ? `<p class="small">เทียบราคาเอง: <a target="_blank" rel="noopener" href="https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${q}">Cardmarket</a>, <a target="_blank" rel="noopener" href="https://www.tcgplayer.com/search/pokemon/product?q=${q}">TCGplayer</a>, <a target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&amp;LH_Complete=1&amp;_nkw=${q}">eBay ที่ขายแล้ว</a></p>` : ''}</div>
-      ${card.apiId ? `<fieldset class="full"><legend>ราคาตลาด เลือกแบบที่ตรงกับการ์ดของคุณ</legend>${prices || '<p class="empty">ยังไม่มีราคาตลาดของการ์ดใบนี้ ใส่ราคาเองด้านล่างได้</p>'}</fieldset>` : ''}
-      <label class="full">จำนวนใบ<input id="cQty" type="number" inputmode="numeric" min="1" step="1" value="${card.qty}"></label>
-      <label class="full">ได้จากแพ็คไหน<select id="cRound"><option value="">ไม่ระบุ</option>${state.purchases.map((p) => `<option value="${esc(p.id)}"${p.id === card.purchaseId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-      ${amountRow('cManual', 'ราคาต่อใบที่ใส่เอง', card.manual, card.apiId ? 'ว่างไว้เพื่อใช้ราคาตลาด' : 'ราคาต่อใบ')}
-      ${amountRow('cSold', 'ขายไปแล้วใบละ', card.sold, 'ว่างไว้ถ้ายังไม่ขาย')}
-      <div class="full actions"><button class="primary" value="save">${fresh ? 'เพิ่มการ์ด' : 'บันทึก'}</button><button value="cancel">ยกเลิก</button>${fresh ? '' : '<button class="del" value="delete">ลบการ์ด</button>'}</div>`;
+      <div>${card.apiId ? `<h2 id="dlgTitle">${esc(card.name)}</h2><p>${esc(card.set)}</p><p class="small">${esc([T`เลข ${card.number}`, card.rarity, t(C.CATEGORIES[card.category] || '')].filter(Boolean).join(' · '))}</p>`
+        : `<h2 id="dlgTitle">${t('การ์ดที่ใส่เอง')}</h2><label>${t('ชื่อการ์ด')}<input id="cName" maxlength="200" value="${esc(card.name)}"></label>`}
+        ${card.apiId ? `<p class="small">${t('เทียบราคาเอง:')} <a target="_blank" rel="noopener" href="https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${q}">Cardmarket</a>, <a target="_blank" rel="noopener" href="https://www.tcgplayer.com/search/pokemon/product?q=${q}">TCGplayer</a>, <a target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&amp;LH_Complete=1&amp;_nkw=${q}">${t('eBay ที่ขายแล้ว')}</a></p>` : ''}</div>
+      ${card.apiId ? `<fieldset class="full"><legend>${t('ราคาตลาด เลือกแบบที่ตรงกับการ์ดของคุณ')}</legend>${prices || `<p class="empty">${t('ยังไม่มีราคาตลาดของการ์ดใบนี้ ใส่ราคาเองด้านล่างได้')}</p>`}</fieldset>` : ''}
+      <label class="full">${t('จำนวนใบ')}<input id="cQty" type="number" inputmode="numeric" min="1" step="1" value="${card.qty}"></label>
+      <label class="full">${t('ได้จากแพ็คไหน')}<select id="cRound"><option value="">${t('ไม่ระบุ')}</option>${state.purchases.map((p) => `<option value="${esc(p.id)}"${p.id === card.purchaseId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      ${amountRow('cManual', t('ราคาต่อใบที่ใส่เอง'), card.manual, card.apiId ? t('ว่างไว้เพื่อใช้ราคาตลาด') : t('ราคาต่อใบ'))}
+      ${amountRow('cSold', t('ขายไปแล้วใบละ'), card.sold, t('ว่างไว้ถ้ายังไม่ขาย'))}
+      <div class="full actions"><button class="primary" value="save">${fresh ? t('เพิ่มการ์ด') : t('บันทึก')}</button><button value="cancel">${t('ยกเลิก')}</button>${fresh ? '' : `<button class="del" value="delete">${t('ลบการ์ด')}</button>`}</div>`;
     $('dlg').returnValue = ''; $('dlg').showModal();
   }
   const amountOf = (id) => { const v = $(id).valueAsNumber; return isFinite(v) && v >= 0 ? { amount: v, currency: $(id + 'Cur').value } : null; };
@@ -329,7 +345,7 @@
   $('dlg').addEventListener('close', () => {
     const action = $('dlg').returnValue, card = current; current = null;
     if (!card) return;
-    if (action === 'delete') return removeWithUndo('ลบการ์ดแล้ว', () => { state.cards = state.cards.filter((c) => c.id !== card.id); });
+    if (action === 'delete') return removeWithUndo(t('ลบการ์ดแล้ว'), () => { state.cards = state.cards.filter((c) => c.id !== card.id); });
     if (action !== 'save') return;
     /* A price refresh may have run while the dialog was open, so write to the live card. */
     const target = isNew ? Object.assign(card, { id: newId() }) : state.cards.find((c) => c.id === card.id);
@@ -341,8 +357,10 @@
     target.purchaseId = $('cRound').value || null;
     if (isNew) round = target.purchaseId;
     target.manual = amountOf('cManual'); target.sold = amountOf('cSold');
-    if (isNew) state.cards.unshift(target);
-    toast(isNew ? 'เพิ่มการ์ดแล้ว' : 'บันทึกการ์ดแล้ว'); commit();
+    const same = isNew && C.sameCopy(state.cards, target);
+    if (same) { same.qty += target.qty; C.applyPrices(same, target.prices, target.priceAt); toast(T`มีใบนี้อยู่แล้ว ตอนนี้มี ${same.qty} ใบ`); }
+    else { if (isNew) state.cards.unshift(target); toast(isNew ? t('เพิ่มการ์ดแล้ว') : t('บันทึกการ์ดแล้ว')); }
+    commit();
   });
   $('cards').onclick = (e) => {
     const b = e.target.closest('[data-card]'); if (!b) return;
@@ -350,6 +368,115 @@
   };
   /* A missing scan leaves the "no picture" text visible. */
   document.addEventListener('error', (e) => { if (e.target.matches && e.target.matches('.pic img')) e.target.remove(); }, true);
+
+  /* ---------- photo mode ---------- */
+  const view = { stream: null, still: null, zoom: 1, x: 0, y: 0, busy: false, no: 0 };
+  function fillScan() {
+    const v = $('sRound').value;
+    $('sRound').innerHTML = options(t('ไม่ระบุแพ็ค'), state.purchases.map((p) => [p.id, p.name]), v);
+    if (!$('sRound').dataset.ready && state.purchases[0]) { $('sRound').value = state.purchases[0].id; $('sRound').dataset.ready = '1'; pickRound(); }
+  }
+  function pickRound() {
+    const p = state.purchases.find((x) => x.id === $('sRound').value);
+    if (p) $('sLang').value = p.lang;
+    fillSets('sLang', 'sSet', p && p.setId, p && p.setName);
+  }
+  $('sRound').onchange = pickRound;
+  $('sLang').onchange = () => fillSets('sLang', 'sSet');
+
+  function showView() {
+    $('video').hidden = !view.stream || !!view.still; $('still').hidden = !view.still; $('sHint').hidden = !!(view.stream || view.still);
+    $('sOpen').hidden = !!view.stream && !view.still; $('sOpen').textContent = view.stream ? t('กลับไปที่กล้อง') : t('เปิดกล้อง');
+    $('sShoot').hidden = !view.stream && !view.still; $('sShoot').textContent = view.still ? t('อ่านการ์ดในกรอบ') : t('ถ่ายรูป');
+    $('sZoomBox').hidden = !view.still;
+  }
+  function stopCamera() {
+    if (view.stream) view.stream.getTracks().forEach((x) => x.stop());
+    view.stream = null; $('video').srcObject = null; showView();
+  }
+  const scanSay = (html) => { $('sResult').innerHTML = html; };
+  const note = (text) => `<p class="empty" role="status">${esc(text)}</p>`;
+  const blocked = location.protocol === 'file:';
+  $('sOpen').onclick = async () => {
+    if (view.still) { clearStill(); if (view.stream) return; }
+    if (blocked) return scanSay(note(t('โหมดถ่ายรูปใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง')));
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } });
+      if ($('p-scan').hidden) { s.getTracks().forEach((x) => x.stop()); return; }
+      view.stream = s; $('video').srcObject = s; await $('video').play().catch(() => {}); showView(); Scan.start().catch(() => {});
+    } catch (e) { scanSay(note(t('เปิดกล้องไม่ได้ อนุญาตให้ใช้กล้องในเบราว์เซอร์ หรือเลือกรูปจากเครื่องแทน'))); }
+  };
+  function clearStill() { if (view.still) URL.revokeObjectURL($('still').src); view.still = null; $('still').removeAttribute('src'); showView(); }
+  $('sPick').onclick = () => $('sFile').click();
+  $('sFile').onchange = async () => {
+    const f = $('sFile').files[0]; $('sFile').value = ''; if (!f) return;
+    if (blocked) return scanSay(note(t('โหมดถ่ายรูปใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง')));
+    clearStill(); $('still').src = URL.createObjectURL(f);
+    try { await $('still').decode(); } catch (e) { clearStill(); return scanSay(note(t('เปิดรูปนี้ไม่ได้ ลองรูปอื่น'))); }
+    view.still = $('still'); view.zoom = 1; view.x = view.y = 0; $('sZoom').value = 1; showView(); place(); scanSay('');
+  };
+  /* Where the picture sits in the viewfinder, in CSS pixels. The camera fills the viewfinder; a chosen photo starts by filling the card guide. */
+  function layout() {
+    const vw = $('view').clientWidth, vh = $('view').clientHeight, gh = vh * 0.9, gw = gh * 63 / 88;
+    const src = view.still || $('video'), sw = src.naturalWidth || src.videoWidth, sh = src.naturalHeight || src.videoHeight;
+    const k = view.still ? Math.max(gw / sw, gh / sh) * view.zoom : Math.max(vw / sw, vh / sh);
+    return { src, sw, sh, k, gw, gh, gx: (vw - gw) / 2, gy: (vh - gh) / 2, x: (vw - sw * k) / 2 + (view.still ? view.x : 0), y: (vh - sh * k) / 2 + (view.still ? view.y : 0) };
+  }
+  function place() { if (!view.still) return; const l = layout(); Object.assign($('still').style, { width: l.sw * l.k + 'px', height: l.sh * l.k + 'px', left: l.x + 'px', top: l.y + 'px' }); }
+  $('sZoom').oninput = () => { const z = +$('sZoom').value; view.x *= z / view.zoom; view.y *= z / view.zoom; view.zoom = z; place(); };
+  $('view').onpointerdown = (e) => { if (view.still) { view.drag = [e.clientX - view.x, e.clientY - view.y]; $('view').setPointerCapture(e.pointerId); } };
+  $('view').onpointermove = (e) => { if (view.drag) { view.x = e.clientX - view.drag[0]; view.y = e.clientY - view.drag[1]; place(); } };
+  $('view').onpointerup = $('view').onpointercancel = () => { view.drag = null; };
+  window.addEventListener('resize', place);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
+
+  let shot = null;
+  $('sShoot').onclick = async () => {
+    if (view.busy) return;
+    const l = layout(); if (!l.sw) return;
+    const c = document.createElement('canvas'); c.width = 1300; c.height = Math.round(1300 * 88 / 63);
+    const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high';
+    const f = c.width / l.gw; g.drawImage(l.src, (l.x - l.gx) * f, (l.y - l.gy) * f, l.sw * l.k * f, l.sh * l.k * f);
+    shot = c; await identify(null);
+  };
+  /* typed = the person's own correction; null = read it off the photo. */
+  async function identify(typed) {
+    const lang = $('sLang').value, setId = $('sSet').value, no = ++view.no;
+    view.busy = true; $('sShoot').disabled = true; round = $('sRound').value || null;
+    try {
+      scanSay(note(t('กำลังอ่านการ์ด ครั้งแรกใช้เวลาสักครู่เพราะต้องโหลดตัวอ่านข้อความ')));
+      const sets = await (setLists[lang] = setLists[lang] || Api.sets(lang).catch((e) => { delete setLists[lang]; throw e; }));
+      let info = typed || { numbers: [], name: '', bottom: '' }, r = null;
+      /* With the set known, the picture alone usually settles it and no text needs reading. */
+      if (!typed && setId) { scanSay(note(t('กำลังเทียบภาพกับการ์ดทั้งชุด'))); r = await Scan.find(lang, info, shot, sets, setId); }
+      if (!r || !r.sure) {
+        if (!typed) { scanSay(note(t('กำลังอ่านเลขและชื่อบนการ์ด'))); info = await Scan.read(shot); }
+        r = await Scan.find(lang, info, shot, sets, setId);
+        if (!r.sure && setId) { const wide = await Scan.find(lang, info, shot, sets, ''); if (wide.sure || !r.list.length) r = wide; }
+      }
+      if (no !== view.no) return;
+      showMatches(r, info, lang);
+      $('sResult').scrollIntoView({ block: 'nearest' });
+      if (r.sure) openFound({ dataset: { lang, found: r.list[0].c.id } });
+    } catch (e) { if (no === view.no) scanSay(note(e && e.message === 'ocr' ? t('โหลดตัวอ่านข้อความไม่ได้ ลองใหม่ หรือเลือกชุดการ์ดก่อนถ่าย') : NET)); }
+    finally { view.busy = false; $('sShoot').disabled = false; }
+  }
+  function showMatches(r, info, lang) {
+    const n = info.numbers[0], best = r.list[0];
+    scanSay(`<h3>${!r.list.length ? t('ยังหาการ์ดใบนี้ไม่เจอ') : r.sure ? t('น่าจะเป็นใบแรก แตะใบอื่นได้ถ้าไม่ใช่') : t('ไม่แน่ใจ แตะใบที่ตรงกับการ์ดของคุณ')}</h3>
+      ${r.list.length ? '' : `<p>${t('ลองวางการ์ดให้เต็มกรอบ เลี่ยงแสงสะท้อน หรือเลือกชุดการ์ดด้านบน แล้วถ่ายใหม่')}</p>`}
+      <ul class="plain grid">${r.list.map((x) => `<li><button type="button" class="tile${x === best && r.sure ? ' best' : ''}" data-found="${esc(x.c.id)}" data-lang="${esc(lang)}">${picture(x.c)}<span class="n">${esc(x.c.name)}</span><span class="s">${esc([x.set && x.set.name, x.c.localId].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>
+      <form id="fixForm" class="row"><label>${t('ชื่อบนการ์ด')}<input id="fixName" value="${esc(best && r.sure ? best.c.name : '')}"></label>
+      <label>${t('เลขบนการ์ด เช่น 199/165')}<input id="fixNumber" value="${esc(n ? n.number + '/' + n.total : '')}"></label><button>${t('หาใหม่ด้วยข้อมูลนี้')}</button></form>`);
+  }
+  $('sResult').onclick = (e) => openFound(e.target.closest('[data-found]'));
+  $('sResult').onsubmit = (e) => {
+    e.preventDefault(); if (view.busy) return;
+    const text = $('fixNumber').value.trim(), numbers = C.readNumbers(text);
+    const only = /^[A-Za-z]{0,4}\d+$/.test(text) ? [{ number: text, total: '' }] : [];
+    if (!text && !$('fixName').value.trim()) return toast(t('ใส่ชื่อหรือเลขการ์ดก่อน'));
+    identify({ numbers: numbers.length ? numbers : only, name: $('fixName').value.trim(), bottom: '', typed: true });
+  };
 
   /* ---------- live prices and rates ---------- */
   let refreshing = false;
@@ -366,15 +493,16 @@
           const f = await Api.card(c.lang, c.apiId);
           /* Undo and import replace the objects: find the card again. */
           const live = state.cards.find((x) => x.id === c.id);
+          if (f && live && f.setTotal) live.setTotal = f.setTotal;
           if (f && live && C.applyPrices(live, f.prices, Date.now())) updated++;
         } catch (e) { failed++; }
-        btn.textContent = `กำลังอัปเดต ${++done}/${todo.length}`;
+        done++; btn.textContent = T`กำลังอัปเดต ${done}/${todo.length}`;
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
-    refreshing = false; btn.disabled = false; btn.textContent = 'อัปเดตราคา'; commit();
-    if (failed) toast(`อัปเดตไม่สำเร็จ ${failed} ใบ ยังใช้ราคาเดิมอยู่`);
-    else if (all) toast(updated === todo.length ? `อัปเดตราคาแล้ว ${updated} ใบ` : `อัปเดตแล้ว ${updated} ใบ อีก ${todo.length - updated} ใบไม่มีราคาใหม่`);
+    refreshing = false; btn.disabled = false; btn.textContent = t('อัปเดตราคา'); commit();
+    if (failed) toast(T`อัปเดตไม่สำเร็จ ${failed} ใบ ยังใช้ราคาเดิมอยู่`);
+    else if (all) toast(updated === todo.length ? T`อัปเดตราคาแล้ว ${updated} ใบ` : T`อัปเดตแล้ว ${updated} ใบ อีก ${todo.length - updated} ใบไม่มีราคาใหม่`);
   }
   $('refresh').onclick = () => { refreshPrices(true); if (!state.ratesManual) refreshRates(false); };
 
@@ -400,7 +528,7 @@
     const f = $('importFile').files[0]; $('importFile').value = ''; if (!f) return;
     let next = null; try { next = C.normalize(JSON.parse(await f.text())); } catch (e) { /* not JSON */ }
     if (!next) return toast('ไฟล์นี้ไม่ใช่ข้อมูลสำรองของหน้านี้');
-    removeWithUndo(`นำเข้าแล้ว: ${next.purchases.length} แพ็ค ${next.cards.length} การ์ด แทนที่ข้อมูลเดิม`, () => { state = next; });
+    removeWithUndo(T`นำเข้าแล้ว: ${next.purchases.length} แพ็ค ${next.cards.length} การ์ด แทนที่ข้อมูลเดิม`, () => { state = next; });
     resetBuy();
   };
 
@@ -410,7 +538,7 @@
     try { const s = C.normalize(JSON.parse(e.newValue)); if (s) { state = s; render(); } } catch (err) { /* ignore */ }
   });
 
-  $('lang').value = $('mLang').value = state.lang;
+  $('lang').value = $('mLang').value = $('sLang').value = state.lang; fillSets('sLang', 'sSet');
   showTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : state.purchases.length || state.cards.length ? 'cards' : 'packs');
   render(); resetBuy(); fillSets('lang', 'set'); fillSets('mLang', 'mSet'); refreshPrices(false);
   if (!state.ratesManual && (!state.ratesAt || Date.now() - state.ratesAt > STALE)) refreshRates(false);

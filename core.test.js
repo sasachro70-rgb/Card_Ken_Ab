@@ -120,3 +120,28 @@ test('unopened packs count at today\'s pack price', () => {
   assert.strictEqual(C.summarize(base({ purchases: [p] })).profit, 200);
   assert.strictEqual(C.summarize(base({ purchases: [Object.assign({}, p, { sealedPrice: null })] })).sealedUnpriced, 4);
 });
+
+test('collector numbers in recognised text', () => {
+  assert.deepStrictEqual(C.readNumbers('MEW EN 199/165 illus')[0], { number: '199', total: '165' });
+  assert.deepStrictEqual(C.readNumbers('l36 / I89')[0], { number: '136', total: '189' });
+  assert.deepStrictEqual(C.readNumbers('TG12/TG30')[0], { number: 'TG12', total: 'TG30' });
+  assert.ok(C.readNumbers('EN 1997165 SR').some((n) => n.number === '199' && n.total === '165'));
+  assert.deepStrictEqual(C.readNumbers('no numbers'), []);
+  assert.deepStrictEqual(C.setsOfSize([{ id: 'a', cardCount: { official: 165 } }, { id: 'b' }], '165').map((s) => s.id), ['a']);
+});
+test('names survive misread letters', () => {
+  assert.strictEqual(C.nameScore('Bulbasaur', 'BASIC Bulbasaur HP70'), 1);
+  assert.ok(C.nameScore('Charizard', 'Charizat@Bl') > 0.6);
+  assert.ok(C.nameScore('Furret', 'Charizard') < 0.3);
+});
+test('binder: one group per set, numbers in order, duplicates counted once', () => {
+  const c = (set, number, o) => Object.assign({ set, setId: set, lang: 'en', number, setTotal: 207, qty: 1 }, o);
+  const g = C.binder([c('B', '10'), c('A', '1'), c('B', '009'), c('B', '9'), { set: '', number: '', lang: 'en' }]);
+  assert.deepStrictEqual(g.map((x) => [x.name, x.cards.map((y) => y.number).join(), x.unique, x.total]), [['A', '1', 1, 207], ['B', '009,9,10', 2, 207], ['', '', 1, null]]);
+});
+test('the same printing from the same pack is one row', () => {
+  const a = { apiId: 'x', lang: 'en', purchaseId: 'p', choice: 'cardmarket|normal', qty: 1 };
+  assert.strictEqual(C.sameCopy([a], { ...a }), a);
+  assert.strictEqual(C.sameCopy([a], { ...a, choice: 'cardmarket|holo' }), null);
+  assert.strictEqual(C.sameCopy([{ ...a, sold: { amount: 1 } }], a), null);
+});

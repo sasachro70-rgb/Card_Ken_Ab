@@ -12,10 +12,12 @@ Static web app in Thai: packs bought, cards pulled, live market value, profit or
 - `index.html`, `style.css` – page and look (light and dark)
 - `core.js` – all calculations and the saved data's shape; no DOM, tested by `core.test.js`
 - `api.js` – TCGdex (cards, sets, prices) and exchange rates (Frankfurter, then open.er-api.com)
-- `ui.js` – the page: tabs การ์ด, แพ็ค, ราคากำลังขึ้น
+- `scan.js` – photo mode: reads number and name (Tesseract in `vendor/`), compares the picture with TCGdex card images
+- `i18n.js` – Swedish translations keyed by the Thai text; `keys.js` lists every text for `i18n.test.js`
+- `ui.js` – the page: tabs การ์ด, แพ็ค, ถ่ายรูป, ราคากำลังขึ้น
 - `manifest.webmanifest`, `icon.png` – add to a phone's home screen
 
-If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub repository. If there is none, start from the copy in this skill's `app/` folder when it exists.
+If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub repository.
 
 ## Rules that are easy to break
 
@@ -27,6 +29,8 @@ If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub
 - A failed refresh keeps the last known price.
 - TCG Pocket cards are filtered out: they do not come from real packs.
 - TCGdex has no sealed pack prices, so the user types those.
+- Page text is written in Thai inside `t('…')` or T`…`; add the Swedish line to `i18n.js` too, or `npm test` fails.
+- Photo mode: the photo never leaves the device. A card opens by itself only when the match is clear (picture likeness over 0.8 and well ahead of the next); otherwise the person picks. Some TCGdex cards, such as trainer galleries, have no picture and need the number typed. It needs http(s), not file://.
 - User data is in localStorage under `Card_Ken_Ab.v1`. Everything loaded passes `normalize()`: add each new field there or it is lost on reload.
 - Escape every value from the network or storage with `esc()`.
 

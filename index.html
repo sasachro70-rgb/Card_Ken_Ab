@@ -18,7 +18,9 @@
 <header class="band top">
   <div class="bar">
     <h1>Card_Ken_Ab</h1>
-    <div class="tools"><label class="cur">เทียบกับ
+    <div class="tools"><label class="cur"><span lang="en">ภาษา / Språk</span>
+      <select id="ui"><option value="th" lang="th">ไทย</option><option value="sv" lang="sv">Svenska</option></select></label>
+    <label class="cur">เทียบกับ
       <select id="days"><option value="7">เฉลี่ย 7 วัน</option><option value="30">เฉลี่ย 30 วัน</option></select></label>
     <label class="cur">แสดงเป็น
       <select id="currency"><option value="SEK">โครนาสวีเดน (SEK)</option><option value="THB">บาท (THB)</option><option value="EUR">ยูโร (EUR)</option><option value="USD">ดอลลาร์ (USD)</option></select>
@@ -28,7 +30,7 @@
 </header>
 
 <nav class="tabs" role="tablist" aria-label="หมวด">
-  <button role="tab" id="tab-cards" aria-controls="p-cards">การ์ด</button><button role="tab" id="tab-packs" aria-controls="p-packs">แพ็ค</button><button role="tab" id="tab-market" aria-controls="p-market">ราคากำลังขึ้น</button>
+  <button role="tab" id="tab-cards" aria-controls="p-cards">การ์ด</button><button role="tab" id="tab-packs" aria-controls="p-packs">แพ็ค</button><button role="tab" id="tab-scan" aria-controls="p-scan">ถ่ายรูป</button><button role="tab" id="tab-market" aria-controls="p-market">ราคากำลังขึ้น</button>
 </nav>
 <main class="band">
   <section id="p-cards" role="tabpanel" aria-labelledby="tab-cards">
@@ -48,10 +50,11 @@
       <label>ความหายาก<select id="fRarity"></select></label>
       <label>ชุดการ์ด<select id="fSet"></select></label>
       <label>มาจากแพ็ค<select id="fRound"></select></label>
-      <label>เรียงตาม<select id="fSort"><option value="value">มูลค่ามากสุด</option><option value="up">ขึ้นมากสุด</option><option value="down">ลงมากสุด</option><option value="name">ชื่อ</option></select></label>
+      <label>จัดเก็บ<select id="fGroup"><option value="set">แยกตามชุด</option><option value="">รวมทั้งหมด</option></select></label>
+      <label>เรียงตาม<select id="fSort"><option value="number">เลขการ์ด</option><option value="value">มูลค่ามากสุด</option><option value="up">ขึ้นมากสุด</option><option value="down">ลงมากสุด</option><option value="name">ชื่อ</option></select></label>
     </div>
     <p id="cardCount"></p>
-    <ul id="cards" class="plain grid"></ul>
+    <div id="cards"></div>
   </section>
 
   <section id="p-packs" role="tabpanel" aria-labelledby="tab-packs" class="split" hidden>
@@ -81,6 +84,24 @@
     </div>
   </section>
 
+  <section id="p-scan" role="tabpanel" aria-labelledby="tab-scan" class="split" hidden>
+    <div>
+      <div id="view"><video id="video" playsinline muted hidden></video><img id="still" alt="" draggable="false" hidden><p id="sHint">วางการ์ดให้เต็มกรอบ ให้เห็นเลขที่มุมล่างชัด ๆ</p><i class="guide"></i></div>
+      <label id="sZoomBox" hidden>ลากรูปให้การ์ดพอดีกรอบ แล้วปรับขนาด<input id="sZoom" type="range" min="0.6" max="6" step="0.02" value="1"></label>
+      <div class="row shoot"><button type="button" class="primary" id="sShoot" hidden>ถ่ายรูป</button><button type="button" id="sOpen">เปิดกล้อง</button><button type="button" id="sPick">เลือกรูปจากเครื่อง</button><input id="sFile" type="file" accept="image/*" hidden></div>
+    </div>
+    <div>
+      <h2>ถ่ายรูปแล้วรู้ว่ามาจากชุดไหน</h2>
+      <div class="filters">
+        <label>มาจากแพ็ค<select id="sRound"></select></label>
+        <label>ภาษาการ์ด<select id="sLang"><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option><option value="th">ไทย</option></select></label>
+        <label>ชุดการ์ด<select id="sSet"></select></label>
+      </div>
+      <p class="small">ถ้ารู้ว่าแกะจากชุดไหน เลือกไว้ก่อนจะแม่นขึ้นมาก รูปถูกอ่านในเครื่องนี้ ไม่ถูกส่งหรือบันทึกไว้</p>
+      <div id="sResult"></div>
+    </div>
+  </section>
+
   <section id="p-market" role="tabpanel" aria-labelledby="tab-market" hidden>
     <h2>ชุดไหน ใบไหน ราคากำลังขึ้น</h2>
     <form id="marketForm" class="search">
@@ -107,9 +128,9 @@
     <summary>อัตราแลกเปลี่ยน</summary>
     <p id="rateInfo"></p>
     <form id="rateForm" class="row">
-      <label>1 EUR = บาท<input id="rateTHB" type="number" inputmode="decimal" min="0" step="any"></label>
-      <label>1 EUR = โครนา<input id="rateSEK" type="number" inputmode="decimal" min="0" step="any"></label>
-      <label>1 EUR = ดอลลาร์<input id="rateUSD" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label>1 EUR = THB<input id="rateTHB" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label>1 EUR = SEK<input id="rateSEK" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label>1 EUR = USD<input id="rateUSD" type="number" inputmode="decimal" min="0" step="any"></label>
       <button>ใช้อัตราที่ใส่เอง</button><button type="button" id="rateAuto">ดึงอัตราล่าสุด</button>
     </form>
   </details>
@@ -121,6 +142,8 @@
 <div id="toast" role="status"></div>
 <script src="core.js"></script>
 <script src="api.js"></script>
+<script src="scan.js"></script>
+<script src="i18n.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
