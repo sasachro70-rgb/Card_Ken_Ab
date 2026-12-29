@@ -13,7 +13,7 @@ Static web app in Thai: packs bought, cards pulled, live market value, profit or
 - `core.js` – all calculations and the saved data's shape; no DOM, tested by `core.test.js`
 - `api.js` – TCGdex (cards, sets, prices) and exchange rates (Frankfurter, then open.er-api.com)
 - `scan.js` – photo mode: asks `look.js` first, then reads number and name (Tesseract in `vendor/`)
-- `look.js`, `look/` – recognises a card by its picture alone, in a Web Worker; `look/build.py` remakes the list of known cards and `look/packs.py` the pack chooser's pictures (run both, in that order, when new sets are out)
+- `look.js`, `look/` – recognises a card by its picture alone, in a Web Worker; `look/build.py` remakes the list of known cards and `look/packs.py` the pack chooser's pictures and `look/reprints.py` the cards that share a picture (run all three, in that order, when new sets are out)
 - `i18n.js` – Swedish translations keyed by the Thai text; `keys.js` lists every text for `i18n.test.js`
 - `ui.js` – the page: tabs การ์ด, แพ็ค, ถ่ายรูป, ราคากำลังขึ้น
 - `profiles.js` – several people on one device, fully separate data; the first profile uses the original storage keys
@@ -33,6 +33,7 @@ If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub
 - A failed refresh keeps the last known price.
 - TCG Pocket cards are filtered out: they do not come from real packs.
 - The pack chooser shows set logos, or a card of the set, or the set code: TCGdex has no photos of sealed packs. The hidden `<select>` holds the value; call `paintPick()` after setting it in code.
+- McDonald's and similar sets reuse older pictures, so a photo alone would give the original and its price: `settle()` asks for the printed number, and the person picks when it cannot be read. Sets TCGdex lacks are in `EXTRA` in `core.js`, without live prices; remove one there once TCGdex has it, and keep its cards working (their ids are saved in people's data).
 - TCGdex has no sealed pack prices, so the user types those.
 - Page text is written in Thai inside `t('…')` or T`…`; add the Swedish line to `i18n.js` too, or `npm test` fails.
 - Google Drive: scope `drive.file` only; one JSON file per profile; tokens last about an hour, so the person presses the button again. Never put a client secret in the repository. Price refreshes are not edits (`sync.js` skips them), and a failed or unreadable download must never overwrite either side. Profile names travel in the file name (`settleName` in `profiles.js`); `compare()` in `ui.js` offers profiles that exist only here or only in Drive, and never adds or merges one without the person ticking it.

@@ -20,13 +20,17 @@
 
   async function sets(lang) {
     const list = (await getJSON(API + lang + '/sets')) || [];
-    return list.filter((s) => s && s.id && !C.isPocketId(s.id)).reverse();
+    const real = list.filter((s) => s && s.id && !C.isPocketId(s.id)).reverse();
+    return lang === 'en' ? C.EXTRA.filter((x) => !real.some((s) => s.name === x.name)).concat(real) : real;
   }
+
+  const extra = (lang, setId) => (lang === 'en' && C.EXTRA.find((s) => s.id === setId)) || null;
 
   async function search(lang, query, setId) {
     let q = C.parseQuery(query);
     let cards;
-    if (setId) {
+    if (extra(lang, setId)) cards = C.extraCards(extra(lang, setId));
+    else if (setId) {
       const key = lang + '/' + setId;
       if (!setCache[key]) {
         const set = await getJSON(API + lang + '/sets/' + enc(setId));
@@ -35,11 +39,15 @@
       cards = setCache[key];
     } else {
       cards = (await getJSON(API + lang + '/cards?name=' + enc(q.name))) || [];
+      if (lang === 'en') cards = C.EXTRA.flatMap(C.extraCards).concat(cards);
     }
     return C.filterCards(cards, q);
   }
 
   async function card(lang, id) {
+    /* A set that is only known here has no live price: the person types it. */
+    const own = extra(lang, id.slice(0, id.lastIndexOf('-'))), mine = own && C.extraCards(own).find((c) => c.id === id);
+    if (mine) return { apiId: id, lang, name: mine.name, set: own.name, setId: own.id, setTotal: own.cardCount.total, rarity: '', category: 'Pokemon', number: mine.localId, image: C.safeImage(mine.image), prices: [] };
     const c = await getJSON(API + lang + '/cards/' + enc(id));
     if (!c) return null;
     return {

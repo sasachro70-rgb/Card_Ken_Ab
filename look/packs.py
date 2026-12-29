@@ -23,5 +23,7 @@ jobs = [(l, full, s) for l in ('en', 'ja', 'th') for x in get(f'https://api.tcgd
 out = {'en': {}, 'ja': {}, 'th': {}}
 with cf.ThreadPoolExecutor(12) as pool:
     for lang, i, v in pool.map(one, jobs): out[lang][i] = v
+# The set that only the app knows (EXTRA in core.js).
+out['en']['mcd26'] = ["McDonald's Collection", '', 'https://assets.tcgdex.net/en/sv/sv05/051/low.webp']
 with open(os.path.join(HERE, 'packs.json'), 'w', encoding='utf-8') as f: json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
 for l, v in out.items(): print(l, len(v), 'logo', sum(bool(x[1]) for x in v.values()), 'card only', sum(not x[1] and bool(x[2]) for x in v.values()), 'none', sum(not x[1] and not x[2] for x in v.values()))

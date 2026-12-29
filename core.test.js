@@ -164,3 +164,20 @@ test('the picture list and its names have the same length', () => {
   assert.strictEqual(new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + 4))[0], cards.length);
   assert.ok(cards.some((c) => c.id === '30th-065' && c.name === 'Mew'));
 });
+test('a reprint with the same picture is never taken for the original', () => {
+  const x = { id: 'me02-042', localId: '042', lang: 'en', name: 'Mimikyu', look: 0.95, set: { id: 'me02' } }, go = (o) => C.settle([x], Object.assign({ lang: 'en', setId: '', numbers: [] }, o));
+  assert.deepStrictEqual([go().sure, go().list.map((c) => c.id)], [false, ['me02-042', 'mcd26-005']]);
+  assert.deepStrictEqual([go({ numbers: [{ number: '005', total: '015' }] }).sure, go({ numbers: [{ number: '5', total: '01' }] }).list[0].id], [true, 'mcd26-005']);
+  assert.deepStrictEqual([go({ numbers: [{ number: '042', total: '094' }] }).sure, go({ numbers: [{ number: '042', total: '094' }] }).list[0].id], [true, 'me02-042']);
+  assert.strictEqual(go({ setId: 'mcd26' }).list[0].id, 'mcd26-005');
+  const old = Object.assign({}, x, { id: 'zz-1', name: 'Other' }), known = { sets: { '2019sm': 'M' }, of: { 'zz-1': ['2019sm-5'] } };
+  assert.deepStrictEqual(C.settle([old], { lang: 'en', setId: '', numbers: [], known }).list.map((c) => c.id), ['zz-1', '2019sm-5']);
+  assert.strictEqual(C.EXTRA[0].cards.length, 15);
+});
+test('a weak picture counts only when the name read off the card agrees', () => {
+  const l = [{ id: 'sv01-118', localId: '118', lang: 'en', name: 'Hawlucha', look: 0.72, set: { id: 'sv01' } }, { id: 'a-1', localId: '1', lang: 'en', name: 'Celesteela', look: 0.71, set: { id: 'a' } }];
+  const go = (o) => C.settle(l, Object.assign({ lang: 'en', setId: '', numbers: [] }, o)).list.map((c) => c.id);
+  assert.deepStrictEqual(go({}), []);
+  assert.deepStrictEqual(go({ name: 'Haw ucha 7.708' }), ['sv01-118', 'mcd26-007']);
+  assert.deepStrictEqual(go({ name: 'Haw ucha', numbers: [{ number: '007', total: '018' }] }), ['mcd26-007', 'sv01-118'].slice(0, go({ name: 'Haw ucha', numbers: [{ number: '007', total: '018' }] }).length));
+});

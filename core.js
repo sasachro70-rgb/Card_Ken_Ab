@@ -268,21 +268,42 @@
 
   /* What the picture comparison is worth. `list`: cards with `look` (0–1), best first.
      Cards that look almost the same (reprints, other languages) are told apart by the chosen set and the printed number. */
-  const LOOK = { min: 0.74, near: 0.06 };
-  function settle(list, { lang, setId, numbers }) {
-    const top = list[0]; if (!top || top.look < LOOK.min) return { list: [], sure: false };
-    let near = list.filter((x) => top.look - x.look < LOOK.near);
+  const LOOK = { min: 0.74, near: 0.06, hint: 0.62 };
+  /* Sets TCGdex does not have yet, English only. [number, name, original card with the same picture]; the original is left out where it is not known.
+     McDonald's 2026 (printed code M26): numbers 1–5, 7 and 8 checked on real cards, the others from published lists. */
+  const EXTRA = [{ id: 'mcd26', name: "McDonald's Collection 2026", serie: "McDonald's Collection", cardCount: { official: 15, total: 15 }, era: /^(sv|me|30th)/, cards: [
+    ['001', 'Decidueye', 'sv/sv06.5/005'], ['002', 'Chandelure', 'sv/sv03/038'], ['003', 'Palafin', 'sv/sv03/062'], ['004', 'Pikachu', 'sv/sv05/051'], ['005', 'Mimikyu', 'me/me02/042'],
+    ['006', 'Lucario'], ['007', 'Hawlucha', 'sv/sv01/118'], ['008', 'Tyranitar', 'sv/sv02/135'], ['009', 'Absol'], ['010', 'Zoroark'], ['011', 'Metagross'], ['012', 'Jirachi'], ['013', 'Eevee'], ['014', 'Snorlax'], ['015', 'Wooloo']] }];
+  const extraCards = (set) => set.cards.map(([n, name, from]) => ({ id: set.id + '-' + n, localId: n, name, image: from ? 'https://assets.tcgdex.net/en/' + from : undefined, from: from ? from.split('/').slice(1).join('-') : null }));
+
+  /* Cards that reuse the picture of card x. `known` is look/reprints.json. */
+  function reprints(x, known) {
+    if (x.lang !== 'en') return [];
+    const make = (id, set, name) => ({ id, localId: id.slice(set.length + 1), lang: 'en', name: x.name, image: x.image, look: x.look, box: x.box, set: { id: set, name }, reprint: true }), out = [];
+    for (const id of ((known && known.of) || {})[x.id] || []) { const set = id.slice(0, id.lastIndexOf('-')); out.push(make(id, set, known.sets[set] || set)); }
+    for (const s of EXTRA) for (const c of extraCards(s)) if (c.from ? c.from === x.id : c.name === x.name && s.era.test(x.id)) out.push(make(c.id, s.id, s.name));
+    return out;
+  }
+
+  function settle(list, { lang, setId, numbers, known, name }) {
+    /* A weak picture (glare) counts only together with the name read off the card. */
+    if (list[0] && list[0].look < LOOK.min) list = name ? list.filter((x) => x.look > LOOK.hint && nameScore(x.name, name) > 0.6) : [];
+    const top = list[0]; if (!top) return { list: [], sure: false };
+    let near = list.filter((x) => top.look - x.look < LOOK.near), numbered = false;
+    const same = near.flatMap((x) => reprints(x, known));
+    /* The original stays first; its reprints follow at once. */
+    if (same.length) near = [near[0], ...same, ...near.slice(1)];
     const only = (fits) => { const a = near.filter(fits); if (a.length) near = a; };
     const read = numbers.map((n) => normNumber(n.number));
-    if (near.length > 1 && read.length) only((x) => read.includes(normNumber(x.localId)));
+    if (near.length > 1 && read.length) { only((x) => read.includes(normNumber(x.localId))); numbered = near.length === 1 && near[0].reprint; }
     if (near.length > 1 && setId) only((x) => x.set.id === setId);
     /* The chosen language decides only between equally good pictures. */
     if (near.length > 1 && near[0].lang === lang) only((x) => x.lang === lang || near[0].look - x.look < 0.02);
     const rest = list.filter((x) => !near.includes(x) && top.look - x.look < 0.15);
     /* A card that is not in the list at all still resembles something: a middling likeness must stand well clear of the rest. */
     const next = Math.max(0, ...rest.map((x) => x.look));
-    return { list: near.concat(rest).slice(0, 12), sure: near.length === 1 && (top.look >= 0.87 || (top.look >= 0.8 && top.look - next > 0.1)) };
+    return { list: near.concat(rest).slice(0, 12), sure: near.length === 1 && (numbered || top.look >= 0.87 || (top.look >= 0.8 && top.look - next > 0.1)) };
   }
-  return { settle, readNumbers, setsOfSize, nameScore, sameCopy, binder, normNumber, KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
+  return { LOOK, EXTRA, extraCards, reprints, settle, readNumbers, setsOfSize, nameScore, sameCopy, binder, normNumber, KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
     parseQuery, isPocketId, filterCards, safeImage, emptyState, normalize };
 });

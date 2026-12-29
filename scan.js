@@ -154,7 +154,10 @@
     return eye;
   }
   /* Loads the list of pictures (about 2 MB the first time) before it is needed. */
-  function warm() { try { looker(); } catch (e) { eye = null; } }
+  function warm() { known(); try { looker(); } catch (e) { eye = null; } }
+  /* Which cards reuse an older picture; without the list the number cannot be asked for, but the rest works. */
+  let same = null;
+  const known = () => (same = same || fetch('look/reprints.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => { same = null; return null; }));
   /* `photo` is a canvas, `guide` the card frame in it: { x, y, h }. Gives the best cards, or null when it could not run. */
   function look(photo, guide) {
     let c = photo, k = 1;
@@ -174,5 +177,5 @@
     g.translate(c.width / 2, c.height / 2); g.scale(k, k); g.rotate(-box.turn); g.translate(-box.x, -box.y); g.drawImage(photo, 0, 0); return c;
   }
 
-  window.CardsScan = { start, read, find, warm, look, straight, W, H };
+  window.CardsScan = { start, read, find, warm, known, look, straight, W, H };
 })();

@@ -516,14 +516,14 @@
       let seen = null, info = typed || { numbers: [], name: '', bottom: '' }, noText = null;
       if (!typed) {
         say(t('กำลังเทียบภาพกับการ์ดทั้งหมด ครั้งแรกใช้เวลาสักครู่'));
-        const g = shot.box, list = await Scan.look(shot.photo, { x: g.x - g.h * 63 / 176, y: g.y - g.h / 2, h: g.h });
+        const g = shot.box, list = await Scan.look(shot.photo, { x: g.x - g.h * 63 / 176, y: g.y - g.h / 2, h: g.h }), known = await Scan.known();
         if (no !== view.no) return;
-        seen = C.settle(list || [], { lang, setId, numbers: [] });
-        shot.card = Scan.straight(shot.photo, seen.list.length ? seen.list[0].box : shot.box);
+        seen = C.settle(list || [], { lang, setId, numbers: [], known });
+        shot.card = Scan.straight(shot.photo, list && list[0] && list[0].look > C.LOOK.hint ? list[0].box : shot.box);
         /* The same picture on several cards: the printed number tells them apart. */
-        if (seen.list.length && !seen.sure) {
-          say(t('มีหลายใบที่ภาพคล้ายกัน กำลังอ่านเลขบนการ์ด')); info = await Scan.read(shot.card).catch((e) => { noText = e; return info; });
-          seen = C.settle(list, { lang, setId, numbers: info.numbers });
+        if (list && list[0] && list[0].look > C.LOOK.hint && !seen.sure) {
+          say(seen.list.length ? t('มีหลายใบที่ภาพคล้ายกัน กำลังอ่านเลขบนการ์ด') : t('ภาพไม่ตรงกับใบไหนชัดเจน กำลังอ่านตัวหนังสือบนการ์ด')); info = await Scan.read(shot.card).catch((e) => { noText = e; return info; });
+          seen = C.settle(list, { lang, setId, numbers: info.numbers, known, name: info.name });
         }
         if (no !== view.no) return;
         if (seen.list.length) return showResult({ sure: seen.sure, list: seen.list.map((x) => ({ c: x, set: x.set, lang: x.lang })) }, info, lang);
@@ -534,7 +534,7 @@
       /* With the set known, the picture alone usually settles it and no text needs reading. */
       if (!typed && setId) { say(t('กำลังเทียบภาพกับการ์ดทั้งชุด')); r = await Scan.find(lang, info, card, sets, setId); }
       if (!r || !r.sure) {
-        if (!typed) { say(t('กำลังอ่านเลขและชื่อบนการ์ด')); info = await Scan.read(card).catch((e) => { noText = e; return info; }); }
+        if (!typed) { say(t('กำลังอ่านเลขและชื่อบนการ์ด')); if (!info.name && !info.bottom) info = await Scan.read(card).catch((e) => { noText = e; return info; }); }
         r = await Scan.find(lang, info, card, sets, setId);
         if (!r.sure && setId) { const wide = await Scan.find(lang, info, card, sets, ''); if (wide.sure || !r.list.length) r = wide; }
       }
