@@ -12,14 +12,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=98f6dc27eb">
+<link rel="stylesheet" href="style.css?v=6084a74455">
 </head>
 <body>
 <header class="band top">
   <div class="bar">
     <h1>Card_Ken_Ab</h1>
     <div class="who"><label class="cur">โปรไฟล์
-      <select id="profile"></select></label><button type="button" id="whoOpen">เพิ่มโปรไฟล์</button></div>
+      <select id="profile"></select></label><button type="button" id="whoOpen">เพิ่มโปรไฟล์</button><button type="button" id="gd">เชื่อม Google Drive</button></div>
     <div class="tools"><label class="cur"><span lang="en">ภาษา / Språk</span>
       <select id="ui"><option value="th" lang="th">ไทย</option><option value="sv" lang="sv">Svenska</option></select></label>
     <label class="cur">เทียบกับ
@@ -136,18 +136,23 @@
       <button>ใช้อัตราที่ใส่เอง</button><button type="button" id="rateAuto">ดึงอัตราล่าสุด</button>
     </form>
   </details>
-  <div class="row"><button type="button" id="export">สำรองข้อมูล</button><button type="button" id="import">นำเข้าข้อมูลสำรอง</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
-  <p class="small">ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ราคาการ์ดมาจาก Cardmarket และ TCGplayer ผ่าน <a href="https://tcgdex.dev" target="_blank" rel="noopener">TCGdex</a> เป็นราคาตลาดของการ์ดสภาพดี ราคาขายจริงอาจต่ำกว่านี้เมื่อหักค่าธรรมเนียมและค่าส่ง แนวโน้มเทียบราคาตอนนี้กับราคาเฉลี่ยของ Cardmarket ไม่ใช่การทำนายราคา หน้านี้ไม่เกี่ยวข้องกับ The Pokémon Company</p>
+  <div class="row"><button type="button" id="export">สำรองข้อมูล</button><button type="button" id="import">นำเข้าข้อมูลสำรอง</button><input id="importFile" type="file" accept="application/json,.json" hidden><button type="button" id="gdOff" hidden>เลิกเชื่อม Google Drive</button></div>
+  <p id="gdInfo" class="small" hidden></p>
+  <p class="small">ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้ และใน Google Drive ของคุณถ้าเชื่อมไว้ ราคาการ์ดมาจาก Cardmarket และ TCGplayer ผ่าน <a href="https://tcgdex.dev" target="_blank" rel="noopener">TCGdex</a> เป็นราคาตลาดของการ์ดสภาพดี ราคาขายจริงอาจต่ำกว่านี้เมื่อหักค่าธรรมเนียมและค่าส่ง แนวโน้มเทียบราคาตอนนี้กับราคาเฉลี่ยของ Cardmarket ไม่ใช่การทำนายราคา หน้านี้ไม่เกี่ยวข้องกับ The Pokémon Company</p>
 </footer>
 
 <dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="cardForm" novalidate></form></dialog>
 <dialog id="who" aria-labelledby="whoTitle"><div id="whoBody"></div></dialog>
+<dialog id="drv" aria-labelledby="drvTitle"><div id="drvBody"></div></dialog>
 <div id="toast" role="status"></div>
-<script src="core.js?v=98f6dc27eb"></script>
-<script src="api.js?v=98f6dc27eb"></script>
-<script src="scan.js?v=98f6dc27eb"></script>
-<script src="profiles.js?v=98f6dc27eb"></script>
-<script src="i18n.js?v=98f6dc27eb"></script>
-<script src="ui.js?v=98f6dc27eb"></script>
+<script src="core.js?v=6084a74455"></script>
+<script src="api.js?v=6084a74455"></script>
+<script src="scan.js?v=6084a74455"></script>
+<script src="profiles.js?v=6084a74455"></script>
+<script src="i18n.js?v=6084a74455"></script>
+<script src="config.js?v=6084a74455"></script>
+<script src="sync.js?v=6084a74455"></script>
+<script src="drive.js?v=6084a74455"></script>
+<script src="ui.js?v=6084a74455"></script>
 </body>
 </html>

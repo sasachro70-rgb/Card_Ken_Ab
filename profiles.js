@@ -7,7 +7,7 @@
   'use strict';
   const LIST = 'Card_Ken_Ab.profiles', DATA = 'Card_Ken_Ab.v1', UI = 'Card_Ken_Ab.ui';
   const suffix = (id) => (id === 'main' ? '' : '.' + id);
-  const dataKey = (id) => DATA + suffix(id), uiKey = (id) => UI + suffix(id);
+  const dataKey = (id) => DATA + suffix(id), uiKey = (id) => UI + suffix(id), driveKey = (id) => 'Card_Ken_Ab.drive' + suffix(id);
   const get = (k) => { try { return storage.getItem(k); } catch (e) { return null; } };
 
   function read() {
@@ -34,9 +34,9 @@
   function remove(id) {
     const s = read(); if (s.list.length < 2 || !s.list.some((x) => x.id === id)) return false;
     s.list = s.list.filter((x) => x.id !== id); if (s.current === id) s.current = s.list[0].id;
-    write(s); storage.removeItem(dataKey(id)); storage.removeItem(uiKey(id)); return true;
+    write(s); storage.removeItem(dataKey(id)); storage.removeItem(uiKey(id)); storage.removeItem(driveKey(id)); return true;
   }
   /* The profile this page was opened with; switching reloads the page. */
   const id = read().current;
-  return { LIST, id, dataKey, uiKey, read, add, rename, use, remove, get };
+  return { LIST, id, dataKey, uiKey, driveKey, read, add, rename, use, remove, get };
 });

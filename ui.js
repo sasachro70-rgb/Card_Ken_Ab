@@ -17,7 +17,7 @@
   let gone = false;
   function save() {
     if (gone) return;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('บันทึกลงเบราว์เซอร์ไม่ได้ กรุณาสำรองข้อมูลเป็นไฟล์'); }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); syncSoon(); } catch (e) { toast('บันทึกลงเบราว์เซอร์ไม่ได้ กรุณาสำรองข้อมูลเป็นไฟล์'); }
   }
   const commit = () => { save(); render(); };
 
@@ -536,6 +536,84 @@
     resetBuy();
   };
 
+  /* ---------- Google Drive ---------- */
+  const Drive = window.CardsDrive, Sync = window.CardsSync;
+  const WHY = {
+    denied: t('ยังไม่ได้อนุญาต Google Drive ข้อมูลในเครื่องยังอยู่ครบ'), popup: t('เบราว์เซอร์บล็อกหน้าต่างของ Google อนุญาตป๊อปอัปแล้วลองใหม่'),
+    loading: t('กำลังเตรียม Google Drive รอสักครู่แล้วกดอีกครั้ง'), signin: t('กดปุ่ม Google Drive ด้านบนเพื่อซิงก์ต่อ'),
+    missing: t('ไม่พบไฟล์ใน Google Drive กดปุ่ม Google Drive เพื่อเลือกไฟล์ใหม่ ข้อมูลในเครื่องยังอยู่ครบ'), broken: t('ไฟล์ใน Google Drive อ่านไม่ได้ จึงยังไม่แก้อะไรทั้งสองที่'),
+  };
+  let syncing = null, again = false, syncTimer = 0, trouble = false;
+  function showDrive() {
+    const l = Drive.link(), on = Drive.token();
+    $('gd').textContent = !l ? t('เชื่อม Google Drive') : syncing ? t('กำลังซิงก์…') : trouble || !on ? t('ซิงก์กับ Google Drive') : T`Drive ซิงก์แล้ว ${new Date(l.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
+    $('gdOff').hidden = $('gdInfo').hidden = !l;
+    if (l) $('gdInfo').textContent = T`โปรไฟล์นี้เก็บในไฟล์ ${l.name} ใน Google Drive ซิงก์ล่าสุด ${when(l.at)}`;
+  }
+  function sayWhy(e) { trouble = true; toast(WHY[e && e.code] || t('ซิงก์กับ Google Drive ไม่ได้ ข้อมูลในเครื่องยังอยู่ครบ ลองใหม่อีกครั้ง')); }
+  /* Edits go up a few seconds after the last one, for as long as the Google sign-in lasts. */
+  function syncSoon() {
+    if (!window.CardsDrive.link() || !window.CardsDrive.token()) return;
+    clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(false), 2500);
+  }
+  function sync(tell) {
+    if (syncing) { again = true; return syncing; }
+    clearTimeout(syncTimer);
+    syncing = syncOnce(tell).then(() => { trouble = false; }, (e) => { if (e.code === 'missing') Drive.setLink(null); sayWhy(e); })
+      .then(() => { syncing = null; showDrive(); if (again) { again = false; if (!trouble) return sync(false); } });
+    showDrive(); return syncing;
+  }
+  async function syncOnce(tell) {
+    let l = Drive.link(); if (!l) return;
+    let head = await Drive.meta(l.fileId), theirs = l.marks, clashes = 0;
+    if (head.headRevisionId !== l.rev) {
+      const remote = C.normalize(await Drive.download(l.fileId));
+      if (!remote) throw Object.assign(new Error('broken'), { code: 'broken' });
+      if (gone) return;
+      theirs = Sync.marks(remote);
+      const before = Sync.marks(state), m = Sync.merge(l.marks, state, remote); clashes = m.clashes;
+      state = m.state; again = false;
+      /* An older "undo" would put back a list from before the merge. */
+      if (!Sync.same(before, Sync.marks(state))) { $('toast').textContent = ''; tell = true; }
+      localStorage.setItem(KEY, JSON.stringify(state)); render();
+    }
+    const mine = Sync.marks(state);
+    if (!Sync.same(mine, theirs)) head = await Drive.update(l.fileId, state);
+    if (gone) return;
+    Drive.setLink({ fileId: l.fileId, name: head.name, rev: head.headRevisionId, marks: mine, at: Date.now() });
+    if (clashes) toast(T`ซิงก์แล้ว มี ${clashes} รายการที่แก้ทั้งสองเครื่อง ใช้ของเครื่องนี้`); else if (tell) toast(t('ซิงก์กับ Google Drive แล้ว'));
+  }
+  $('gd').onclick = async () => {
+    if (!Drive.possible) return toast(t('Google Drive ใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง'));
+    if (!Drive.ready) return toast(t('ยังไม่ได้ตั้งค่า Google Drive ของแอปนี้ ต้องใส่ Client ID ก่อน'));
+    try {
+      if (!Drive.token()) await Drive.signIn();
+      if (Drive.link()) return sync(true);
+      const files = await Drive.list();
+      if (files.length) chooseFile(files); else await newFile();
+    } catch (e) { sayWhy(e); showDrive(); }
+  };
+  async function newFile() {
+    const sent = Sync.marks(state), f = await Drive.create('Card_Ken_Ab - ' + whoName(Who.id) + '.json', state);
+    Drive.setLink({ fileId: f.id, name: f.name, rev: f.headRevisionId, marks: sent, at: Date.now() });
+    trouble = false; showDrive(); toast(T`สร้างไฟล์ ${f.name} ใน Google Drive แล้ว`); syncSoon();
+  }
+  function chooseFile(files) {
+    $('drvBody').innerHTML = `<h2 id="drvTitle">${t('ใช้ข้อมูลไหนกับโปรไฟล์นี้')}</h2><p>${T`โปรไฟล์ที่เปิดอยู่คือ ${esc(whoName(Who.id))} ถ้าเลือกไฟล์ที่มีอยู่ แพ็คและการ์ดในเครื่องนี้จะรวมเข้ากับไฟล์นั้น`}</p>
+      <ul class="plain">${files.map((f) => `<li><button type="button" data-file="${esc(f.id)}" data-name="${esc(f.name)}">${esc(f.name)}<span class="small">${T`แก้ไขล่าสุด ${when(f.modifiedTime)}`}</span></button></li>`).join('')}</ul>
+      <div class="row"><button type="button" class="primary" data-file="">${t('สร้างไฟล์ใหม่แยกต่างหาก')}</button><button type="button" data-close>${t('ยกเลิก')}</button></div>`;
+    $('drv').showModal();
+  }
+  $('drvBody').onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return; $('drv').close();
+    if (b.dataset.file === undefined) return;
+    if (b.dataset.file) { Drive.setLink({ fileId: b.dataset.file, name: b.dataset.name, rev: null, marks: {}, at: Date.now() }); return sync(true); }
+    try { await newFile(); } catch (err) { sayWhy(err); showDrive(); }
+  };
+  $('gdOff').onclick = () => { Drive.setLink(null); Drive.forget(); clearTimeout(syncTimer); showDrive(); toast(t('เลิกเชื่อมแล้ว ข้อมูลยังอยู่ทั้งในเครื่องและใน Google Drive')); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Drive.link()) { if (Drive.token()) sync(false); else showDrive(); } });
+  setInterval(showDrive, 60000);
+
   /* ---------- profiles ---------- */
   function whoName(id) { const l = Who.read().list, i = l.findIndex((p) => p.id === id); return (l[i] && l[i].name) || T`โปรไฟล์ ${i + 1}`; }
   function fillWho() {
@@ -589,5 +667,6 @@
   $('lang').value = $('mLang').value = $('sLang').value = state.lang; fillSets('sLang', 'sSet');
   showTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : state.purchases.length || state.cards.length ? 'cards' : 'packs');
   render(); resetBuy(); fillSets('lang', 'set'); fillSets('mLang', 'mSet'); refreshPrices(false);
+  showDrive(); if (Drive.link() && Drive.token()) sync(false);
   if (!state.ratesManual && (!state.ratesAt || Date.now() - state.ratesAt > STALE)) refreshRates(false);
 })();
