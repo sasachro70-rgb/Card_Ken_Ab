@@ -1,1 +1,1 @@
-{ "name": "card-ken-ab", "version": "1.0.0", "private": true, "scripts": { "test": "node --test", "offline": "node offline.js" } }
+{ "name": "card-ken-ab", "version": "1.0.0", "private": true, "scripts": { "test": "node --test", "stamp": "node stamp.js", "offline": "node offline.js" } }

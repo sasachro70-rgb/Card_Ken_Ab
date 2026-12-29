@@ -27,3 +27,7 @@ test('a broken list falls back to one profile', () => {
   assert.deepStrictEqual(make(store({ 'Card_Ken_Ab.profiles': '{x' })).read(), { list: [{ id: 'main', name: '' }], current: 'main' });
   assert.strictEqual(make(null).id, 'main');
 });
+test('index.html carries the version of the current files (npm run stamp)', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  assert.strictEqual(html, require('./stamp.js')(html));
+});

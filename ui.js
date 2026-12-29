@@ -560,6 +560,7 @@
     const v = $('profile').value; $('profile').value = Who.id;
     if (v === '+') showWho(); else if (stored(() => Who.use(v))) location.reload();
   };
+  $('whoOpen').onclick = () => { showWho(); $('whoNew').focus(); };
   $('whoBody').onchange = (e) => { const li = e.target.closest('li'); if (li && stored(() => Who.rename(li.dataset.id, e.target.value))) fillWho(); };
   $('whoBody').onsubmit = (e) => {
     e.preventDefault(); const name = $('whoNew').value.trim();

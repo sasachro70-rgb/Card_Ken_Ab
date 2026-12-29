@@ -38,4 +38,4 @@ If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub
 
 ## Check and publish
 
-Run `npm test`, then try the page in a browser at phone and desktop width. GitHub Pages serves the repository root of the default branch.
+Run `npm run stamp` after every change (it versions the file addresses so browsers do not mix old and new files; `npm test` fails if it was forgotten), then `npm test`, then try the page in a browser at phone and desktop width. GitHub Pages serves the repository root of the default branch.
