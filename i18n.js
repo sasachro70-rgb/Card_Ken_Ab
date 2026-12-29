@@ -92,12 +92,10 @@
     'อ่านการ์ดในกรอบ': 'Läs kortet i ramen',
     'ถ่ายรูป': 'Ta bild',
     'โหมดถ่ายรูปใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง': 'Fotoläget fungerar när appen öppnas via webblänken, inte från en fil på datorn',
-    'เปิดกล้องไม่ได้ อนุญาตให้ใช้กล้องในเบราว์เซอร์ หรือเลือกรูปจากเครื่องแทน': 'Kameran kunde inte öppnas. Tillåt kameran i webbläsaren, eller välj en bild i stället.',
     'เปิดรูปนี้ไม่ได้ ลองรูปอื่น': 'Bilden kunde inte öppnas. Prova en annan.',
     'กำลังอ่านการ์ด ครั้งแรกใช้เวลาสักครู่เพราะต้องโหลดตัวอ่านข้อความ': 'Läser kortet. Första gången tar det en stund eftersom textläsaren laddas ner.',
     'กำลังเทียบภาพกับการ์ดทั้งชุด': 'Jämför bilden med alla kort i setet',
     'กำลังอ่านเลขและชื่อบนการ์ด': 'Läser kortets nummer och namn',
-    'โหลดตัวอ่านข้อความไม่ได้ ลองใหม่ หรือเลือกชุดการ์ดก่อนถ่าย': 'Textläsaren kunde inte laddas. Försök igen, eller välj set innan du tar bilden.',
     'ยังหาการ์ดใบนี้ไม่เจอ': 'Kortet hittades inte',
     'น่าจะเป็นใบแรก แตะใบอื่นได้ถ้าไม่ใช่': 'Troligen det första kortet. Tryck på ett annat om det inte stämmer.',
     'ไม่แน่ใจ แตะใบที่ตรงกับการ์ดของคุณ': 'Osäkert. Tryck på det kort som stämmer.',
@@ -251,6 +249,14 @@
     'สร้างไฟล์ใหม่แยกต่างหาก': 'Skapa en egen ny fil',
     'เลิกเชื่อมแล้ว ข้อมูลยังอยู่ทั้งในเครื่องและใน Google Drive': 'Frånkopplad. Allt finns kvar både på enheten och i Google Drive.',
     'ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้ และใน Google Drive ของคุณถ้าเชื่อมไว้ ราคาการ์ดมาจาก Cardmarket และ TCGplayer ผ่าน': 'Uppgifterna sparas i den här webbläsaren, och i din Google Drive om du har anslutit den. Kortpriserna kommer från Cardmarket och TCGplayer via',
+    'เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้ กดใช้แอปกล้องด้านล่าง หรือเปิดลิงก์ใน Safari หรือ Chrome': 'Den här webbläsaren kan inte öppna kameran på sidan. Tryck på Använd kameraappen nedan, eller öppna länken i Safari eller Chrome.',
+    'กำลังเปิดกล้อง ถ้ามีคำถามขึ้นมาให้กดอนุญาต': 'Öppnar kameran. Tryck på Tillåt om du får en fråga.',
+    'กล้องหยุดทำงาน กดเปิดกล้องอีกครั้ง': 'Kameran stängdes. Öppna den igen.',
+    'ยังไม่ได้รับอนุญาตให้ใช้กล้อง กดใช้แอปกล้องด้านล่าง หรืออนุญาตกล้องให้เว็บนี้ในการตั้งค่าเบราว์เซอร์': 'Kameran är inte tillåten. Tryck på Använd kameraappen nedan, eller tillåt kameran för sidan i webbläsarens inställningar.',
+    'เปิดกล้องในหน้าเว็บไม่ได้ กดใช้แอปกล้องด้านล่างแทน': 'Kameran kunde inte öppnas på sidan. Tryck på Använd kameraappen nedan i stället.',
+    'กล้องยังไม่พร้อม รอให้เห็นภาพแล้วกดอีกครั้ง': 'Kameran är inte klar. Vänta tills bilden syns och tryck igen.',
+    'โหลดตัวอ่านข้อความไม่ได้ เลือกชุดการ์ดก่อนถ่าย หรือพิมพ์ชื่อหรือเลขด้านล่าง': 'Textläsaren kunde inte laddas. Välj set innan du tar bilden, eller skriv namn eller nummer nedan.',
+    'ใช้แอปกล้อง': 'Använd kameraappen',
   };
   const KEY = root && root.CardsProfiles ? root.CardsProfiles.uiKey(root.CardsProfiles.id) : 'Card_Ken_Ab.ui';
   let lang = 'th';

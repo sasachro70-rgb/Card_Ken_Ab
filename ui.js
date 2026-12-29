@@ -398,26 +398,37 @@
     if (view.stream) view.stream.getTracks().forEach((x) => x.stop());
     view.stream = null; $('video').srcObject = null; showView();
   }
-  const scanSay = (html) => { $('sResult').innerHTML = html; };
-  const note = (text) => `<p class="empty" role="status">${esc(text)}</p>`;
+  const scanSay = (html) => { $('sResult').innerHTML = html; say(''); };
+  /* Messages sit on the viewfinder itself: on a phone the results are far below it. */
+  function say(text) { $('sSay').textContent = text; $('sSay').hidden = !text; $('sHint').hidden = !!(text || view.stream || view.still); }
   const blocked = location.protocol === 'file:';
   $('sOpen').onclick = async () => {
     if (view.still) { clearStill(); if (view.stream) return; }
-    if (blocked) return scanSay(note(t('โหมดถ่ายรูปใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง')));
+    if (blocked) return say(t('โหมดถ่ายรูปใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง'));
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return say(t('เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้ กดใช้แอปกล้องด้านล่าง หรือเปิดลิงก์ใน Safari หรือ Chrome'));
+    say(t('กำลังเปิดกล้อง ถ้ามีคำถามขึ้นมาให้กดอนุญาต'));
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } });
-      if ($('p-scan').hidden) { s.getTracks().forEach((x) => x.stop()); return; }
-      view.stream = s; $('video').srcObject = s; await $('video').play().catch(() => {}); showView(); Scan.start().catch(() => {});
-    } catch (e) { scanSay(note(t('เปิดกล้องไม่ได้ อนุญาตให้ใช้กล้องในเบราว์เซอร์ หรือเลือกรูปจากเครื่องแทน'))); }
+      const s = await md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } });
+      if ($('p-scan').hidden) { s.getTracks().forEach((x) => x.stop()); return say(''); }
+      /* Shown first, then played: iPhones do not start a video that is hidden, and play() would never finish. */
+      view.stream = s; $('video').srcObject = s; showView(); say(''); $('video').play().catch(() => {});
+      s.getVideoTracks()[0].addEventListener('ended', () => { if (view.stream === s) { stopCamera(); say(t('กล้องหยุดทำงาน กดเปิดกล้องอีกครั้ง')); } });
+      $('view').scrollIntoView({ block: 'start' }); Scan.start().catch(() => {});
+    } catch (e) {
+      stopCamera();
+      say(e && e.name === 'NotAllowedError' ? t('ยังไม่ได้รับอนุญาตให้ใช้กล้อง กดใช้แอปกล้องด้านล่าง หรืออนุญาตกล้องให้เว็บนี้ในการตั้งค่าเบราว์เซอร์') : t('เปิดกล้องในหน้าเว็บไม่ได้ กดใช้แอปกล้องด้านล่างแทน'));
+    }
   };
   function clearStill() { if (view.still) URL.revokeObjectURL($('still').src); view.still = null; $('still').removeAttribute('src'); showView(); }
   $('sPick').onclick = () => $('sFile').click();
-  $('sFile').onchange = async () => {
-    const f = $('sFile').files[0]; $('sFile').value = ''; if (!f) return;
-    if (blocked) return scanSay(note(t('โหมดถ่ายรูปใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง')));
+  $('sPhone').onclick = () => $('sCam').click();
+  $('sFile').onchange = $('sCam').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (blocked) return say(t('โหมดถ่ายรูปใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง'));
     clearStill(); $('still').src = URL.createObjectURL(f);
-    try { await $('still').decode(); } catch (e) { clearStill(); return scanSay(note(t('เปิดรูปนี้ไม่ได้ ลองรูปอื่น'))); }
-    view.still = $('still'); view.zoom = 1; view.x = view.y = 0; $('sZoom').value = 1; showView(); place(); scanSay('');
+    try { await $('still').decode(); } catch (e) { clearStill(); return say(t('เปิดรูปนี้ไม่ได้ ลองรูปอื่น')); }
+    view.still = $('still'); view.zoom = 1; view.x = view.y = 0; $('sZoom').value = 1; showView(); place(); scanSay(''); $('view').scrollIntoView({ block: 'start' }); Scan.start().catch(() => {});
   };
   /* Where the picture sits in the viewfinder, in CSS pixels. The camera fills the viewfinder; a chosen photo starts by filling the card guide. */
   function layout() {
@@ -437,32 +448,36 @@
   let shot = null;
   $('sShoot').onclick = async () => {
     if (view.busy) return;
-    const l = layout(); if (!l.sw) return;
+    const l = layout(); if (!l.sw) return say(t('กล้องยังไม่พร้อม รอให้เห็นภาพแล้วกดอีกครั้ง'));
     const c = document.createElement('canvas'); c.width = 1300; c.height = Math.round(1300 * 88 / 63);
     const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high';
     const f = c.width / l.gw; g.drawImage(l.src, (l.x - l.gx) * f, (l.y - l.gy) * f, l.sw * l.k * f, l.sh * l.k * f);
+    /* Hold the picture while it is read, so it is clear that it was taken. */
+    if (!view.still) $('video').pause();
     shot = c; await identify(null);
+    if (view.stream && !view.still) $('video').play().catch(() => {});
   };
   /* typed = the person's own correction; null = read it off the photo. */
   async function identify(typed) {
     const lang = $('sLang').value, setId = $('sSet').value, no = ++view.no;
     view.busy = true; $('sShoot').disabled = true; round = $('sRound').value || null;
     try {
-      scanSay(note(t('กำลังอ่านการ์ด ครั้งแรกใช้เวลาสักครู่เพราะต้องโหลดตัวอ่านข้อความ')));
+      say(t('กำลังอ่านการ์ด ครั้งแรกใช้เวลาสักครู่เพราะต้องโหลดตัวอ่านข้อความ'));
       const sets = await (setLists[lang] = setLists[lang] || Api.sets(lang).catch((e) => { delete setLists[lang]; throw e; }));
-      let info = typed || { numbers: [], name: '', bottom: '' }, r = null;
+      let info = typed || { numbers: [], name: '', bottom: '' }, r = null, noText = null;
       /* With the set known, the picture alone usually settles it and no text needs reading. */
-      if (!typed && setId) { scanSay(note(t('กำลังเทียบภาพกับการ์ดทั้งชุด'))); r = await Scan.find(lang, info, shot, sets, setId); }
+      if (!typed && setId) { say(t('กำลังเทียบภาพกับการ์ดทั้งชุด')); r = await Scan.find(lang, info, shot, sets, setId); }
       if (!r || !r.sure) {
-        if (!typed) { scanSay(note(t('กำลังอ่านเลขและชื่อบนการ์ด'))); info = await Scan.read(shot); }
+        if (!typed) { say(t('กำลังอ่านเลขและชื่อบนการ์ด')); info = await Scan.read(shot).catch((e) => { noText = e; return info; }); }
         r = await Scan.find(lang, info, shot, sets, setId);
         if (!r.sure && setId) { const wide = await Scan.find(lang, info, shot, sets, ''); if (wide.sure || !r.list.length) r = wide; }
       }
       if (no !== view.no) return;
       showMatches(r, info, lang);
-      $('sResult').scrollIntoView({ block: 'nearest' });
+      if (noText && !r.sure) say(t('โหลดตัวอ่านข้อความไม่ได้ เลือกชุดการ์ดก่อนถ่าย หรือพิมพ์ชื่อหรือเลขด้านล่าง'));
+      $('sResult').scrollIntoView({ block: 'start' });
       if (r.sure) openFound({ dataset: { lang, found: r.list[0].c.id } });
-    } catch (e) { if (no === view.no) scanSay(note(e && e.message === 'ocr' ? t('โหลดตัวอ่านข้อความไม่ได้ ลองใหม่ หรือเลือกชุดการ์ดก่อนถ่าย') : NET)); }
+    } catch (e) { if (no === view.no) say(NET); }
     finally { view.busy = false; $('sShoot').disabled = false; }
   }
   function showMatches(r, info, lang) {

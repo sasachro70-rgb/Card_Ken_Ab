@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=6084a74455">
+<link rel="stylesheet" href="style.css?v=a24cb3d87f">
 </head>
 <body>
 <header class="band top">
@@ -88,9 +88,9 @@
 
   <section id="p-scan" role="tabpanel" aria-labelledby="tab-scan" class="split" hidden>
     <div>
-      <div id="view"><video id="video" playsinline muted hidden></video><img id="still" alt="" draggable="false" hidden><p id="sHint">วางการ์ดให้เต็มกรอบ ให้เห็นเลขที่มุมล่างชัด ๆ</p><i class="guide"></i></div>
+      <div id="view"><video id="video" playsinline autoplay muted hidden></video><img id="still" alt="" draggable="false" hidden><p id="sHint">วางการ์ดให้เต็มกรอบ ให้เห็นเลขที่มุมล่างชัด ๆ</p><i class="guide"></i><p id="sSay" role="status" hidden></p></div>
       <label id="sZoomBox" hidden>ลากรูปให้การ์ดพอดีกรอบ แล้วปรับขนาด<input id="sZoom" type="range" min="0.6" max="6" step="0.02" value="1"></label>
-      <div class="row shoot"><button type="button" class="primary" id="sShoot" hidden>ถ่ายรูป</button><button type="button" id="sOpen">เปิดกล้อง</button><button type="button" id="sPick">เลือกรูปจากเครื่อง</button><input id="sFile" type="file" accept="image/*" hidden></div>
+      <div class="row shoot"><button type="button" class="primary" id="sShoot" hidden>ถ่ายรูป</button><button type="button" id="sOpen">เปิดกล้อง</button><button type="button" id="sPhone">ใช้แอปกล้อง</button><input id="sCam" type="file" accept="image/*" capture="environment" hidden><button type="button" id="sPick">เลือกรูปจากเครื่อง</button><input id="sFile" type="file" accept="image/*" hidden></div>
     </div>
     <div>
       <h2>ถ่ายรูปแล้วรู้ว่ามาจากชุดไหน</h2>
@@ -145,14 +145,14 @@
 <dialog id="who" aria-labelledby="whoTitle"><div id="whoBody"></div></dialog>
 <dialog id="drv" aria-labelledby="drvTitle"><div id="drvBody"></div></dialog>
 <div id="toast" role="status"></div>
-<script src="core.js?v=6084a74455"></script>
-<script src="api.js?v=6084a74455"></script>
-<script src="scan.js?v=6084a74455"></script>
-<script src="profiles.js?v=6084a74455"></script>
-<script src="i18n.js?v=6084a74455"></script>
-<script src="config.js?v=6084a74455"></script>
-<script src="sync.js?v=6084a74455"></script>
-<script src="drive.js?v=6084a74455"></script>
-<script src="ui.js?v=6084a74455"></script>
+<script src="core.js?v=a24cb3d87f"></script>
+<script src="api.js?v=a24cb3d87f"></script>
+<script src="scan.js?v=a24cb3d87f"></script>
+<script src="profiles.js?v=a24cb3d87f"></script>
+<script src="i18n.js?v=a24cb3d87f"></script>
+<script src="config.js?v=a24cb3d87f"></script>
+<script src="sync.js?v=a24cb3d87f"></script>
+<script src="drive.js?v=a24cb3d87f"></script>
+<script src="ui.js?v=a24cb3d87f"></script>
 </body>
 </html>

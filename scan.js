@@ -76,7 +76,10 @@
   }
 
   /* `card` is a canvas holding just the card. */
-  async function read(card) {
+  /* Gives up instead of waiting for ever on a phone that cannot run the text reader. */
+  const limit = (p, ms) => Promise.race([p, new Promise((ok, no) => setTimeout(() => no(new Error('ocr')), ms))]);
+  const read = (card) => limit(readText(card), 90000);
+  async function readText(card) {
     const w = await start();
     const text = async (...a) => (await w.recognize(strip(card, ...a))).data.text;
     let bottom = '', numbers = [];
