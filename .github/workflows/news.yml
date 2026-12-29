@@ -5,22 +5,26 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['news/fetch.js', '.github/workflows/news.yml']
+    paths: ['news/fetch.js', 'news/shop.js', '.github/workflows/news.yml']
 permissions:
   contents: write
 concurrency: news
 jobs:
   news:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+      # One source being down must not stop the other.
       - run: node news/fetch.js
+        continue-on-error: true
+      - run: node news/shop.js
+        continue-on-error: true
       - run: |
-          git add news/news.json
+          git add news/news.json news/shop.json
           git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'News headlines'
+          git commit -m 'News headlines and shop prices'
           git pull --rebase
           git push

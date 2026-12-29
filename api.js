@@ -15,12 +15,27 @@
     } finally { clearTimeout(t); }
   }
 
+  /* Files of the app itself. The one-file version on a computer reads them from the web. */
+  const files = {};
+  const file = (name) => (files[name] = files[name] || fetch((location.protocol === 'file:' ? 'https://sasachro70-rgb.github.io/Card_Ken_Ab/' : '') + name, { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))).catch(() => { delete files[name]; return null; }));
+  const known = () => file('look/reprints.json');
+  /* Card lists that TCGdex lacks, and how complete each set is. */
+  const more = async () => (await file('look/extra.json')) || { sets: {}, short: {} };
+  /* The picture of the same card in another set, where the card has none of its own. */
+  const drawn = (c, k) => { const p = k && k.art && k.art[c.id]; return p && !c.image ? Object.assign({}, c, { image: 'https://assets.tcgdex.net/en/' + p }) : c; };
+  const listed = (id, s) => s.cards.map(([n, name]) => ({ id: id + '-' + n, localId: n, name }));
+
   const enc = encodeURIComponent;
   const setCache = {};
 
   async function sets(lang) {
     const list = (await getJSON(API + lang + '/sets')) || [];
-    const real = list.filter((s) => s && s.id && !C.isPocketId(s.id)).reverse();
+    /* CS… are Chinese sets that TCGdex lists by mistake, under another set's name and without cards; SM1+ and the like are empty doubles of SM1p. */
+    let real = list.filter((s) => s && s.id && !C.isPocketId(s.id) && !(lang !== 'en' && /^(CS\d|CSA$|SM\d\+$)/i.test(s.id))).reverse();
+    const own = (await more()).sets[lang] || {}, have = new Set(real.map((s) => s.id));
+    const add = Object.keys(own).filter((id) => !have.has(id)).map((id) => ({ id, name: own[id].name, serie: own[id].serie, cardCount: { official: own[id].cards.length, total: own[id].cards.length } }));
+    real = add.filter((s) => own[s.id].first).concat(real, add.filter((s) => !own[s.id].first));
     return lang === 'en' ? C.EXTRA.filter((x) => !real.some((s) => s.name === x.name)).concat(real) : real;
   }
 
@@ -33,13 +48,19 @@
     else if (setId) {
       const key = lang + '/' + setId;
       if (!setCache[key]) {
-        const set = await getJSON(API + lang + '/sets/' + enc(setId));
-        setCache[key] = (set && set.cards) || [];
+        const one = async (id) => { const s = await getJSON(API + lang + '/sets/' + enc(id)); return (s && s.cards) || []; };
+        const [base, k, x, ...rest] = await Promise.all([one(setId), known(), more(), ...((lang === 'en' && C.FAMILY[setId]) || { more: [] }).more.map(async ([id, fits]) => (await one(id)).filter((c) => fits(c.localId)))]);
+        const seen = new Set(base.map((c) => C.normNumber(c.localId))), own = (x.sets[lang] || {})[setId];
+        const all = base.concat(...rest, own ? listed(setId, own).filter((c) => !seen.has(C.normNumber(c.localId))) : []).map((c) => drawn(c, k));
+        if (!k || !x.sets[lang]) return C.filterCards(all, q); /* not the whole story: do not remember it */
+        setCache[key] = all;
       }
       cards = setCache[key];
     } else {
       cards = (await getJSON(API + lang + '/cards?name=' + enc(q.name))) || [];
       if (lang === 'en') cards = C.EXTRA.flatMap(C.extraCards).concat(cards);
+      const [k, x] = await Promise.all([known(), more()]), seen = new Set(cards.map((c) => c.id)), own = x.sets[lang] || {};
+      cards = cards.concat(Object.keys(own).flatMap((id) => listed(id, own[id])).filter((c) => !seen.has(c.id))).map((c) => drawn(c, k));
     }
     return C.filterCards(cards, q);
   }
@@ -49,10 +70,13 @@
     const own = extra(lang, id.slice(0, id.lastIndexOf('-'))), mine = own && C.extraCards(own).find((c) => c.id === id);
     if (mine) return { apiId: id, lang, name: mine.name, set: own.name, setId: own.id, setTotal: own.cardCount.total, rarity: '', category: 'Pokemon', number: mine.localId, image: C.safeImage(mine.image), prices: [] };
     const c = await getJSON(API + lang + '/cards/' + enc(id));
-    if (!c) return null;
+    if (!c) {
+      const set = id.slice(0, id.lastIndexOf('-')), own = ((await more()).sets[lang] || {})[set], one = own && listed(set, own).find((x) => x.id === id); if (!one) return null;
+      return { apiId: id, lang, name: one.name, set: own.name, setId: set, setTotal: own.cards.length, rarity: '', category: '', number: one.localId, image: null, prices: [] };
+    }
     return {
       apiId: c.id, lang, name: c.name, set: (c.set && c.set.name) || '', setId: (c.set && c.set.id) || null, setTotal: (c.set && c.set.cardCount && c.set.cardCount.total) || null, rarity: c.rarity && c.rarity !== 'None' ? c.rarity : '', category: c.category || '', number: String(c.localId || ''),
-      image: C.safeImage(c.image), prices: C.priceOptions(c.pricing),
+      image: C.safeImage(drawn(c, await known()).image), prices: C.priceOptions(c.pricing),
     };
   }
 
@@ -81,5 +105,5 @@
     return { USD: r.rates.USD, THB: r.rates.THB, SEK: r.rates.SEK };
   }
 
-  window.CardsApi = { sets, search, card, scan, rates };
+  window.CardsApi = { known, more, sets, search, card, scan, rates };
 })();

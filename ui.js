@@ -262,14 +262,15 @@
     for (const b of $('packsLang').children) b.setAttribute('aria-pressed', b.dataset.l === lang);
     if (!setLists[lang] || !packPics) body.innerHTML = `<p class="empty" role="status">${t('กำลังโหลด…')}</p>`;
     let list, pics;
-    try { [list, pics] = await Promise.all([setLists[lang] = setLists[lang] || Api.sets(lang), loadPics()]); } catch (e) { delete setLists[lang]; if (no === packNo) body.innerHTML = `<p class="empty" role="status">${esc(NET)}</p>`; return; }
+    let gaps = {};
+    try { [list, pics, gaps] = await Promise.all([setLists[lang] = setLists[lang] || Api.sets(lang), loadPics(), Api.more().then((x) => (x.short || {})[lang] || {})]); } catch (e) { delete setLists[lang]; if (no === packNo) body.innerHTML = `<p class="empty" role="status">${esc(NET)}</p>`; return; }
     if (no !== packNo) return;
     const q = $('packsFind').value.trim().toLowerCase(), info = pics[lang] || {}, groups = new Map(), now = $(setId).value, sameLang = $(pickButton(setId).dataset.lang).value === lang;
     /* Newest series first. */
     for (const name of new Set(Object.values(info).map((v) => v[0]).reverse())) groups.set(name, []);
-    for (const s of list) { const g = (info[s.id] || [''])[0]; if (q && !(s.name + ' ' + s.id + ' ' + g).toLowerCase().includes(q)) continue; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
+    for (const s of list) { const g = (info[s.id] || [s.serie && typeof s.serie === 'string' ? s.serie : ''])[0]; if (q && !(s.name + ' ' + s.id + ' ' + g).toLowerCase().includes(q)) continue; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
     const none = $(setId).options[0].textContent;
-    const parts = [...groups].filter(([, l]) => l.length).sort((a, b) => (a[0] === '' ? -1 : b[0] === '' ? 1 : 0)).map(([g, l]) => `<h3>${esc(g || t('ชุดใหม่'))}</h3><ul class="plain packgrid">${l.map((s) => `<li><button type="button" class="pack" data-id="${esc(s.id)}" data-name="${esc(s.name)}"${sameLang && s.id === now ? ' aria-current="true"' : ''}>${packPic(pics, lang, s.id)}<span class="n">${esc(s.name)}</span><span class="s">${esc(s.id)}</span></button></li>`).join('')}</ul>`);
+    const parts = [...groups].filter(([, l]) => l.length).sort((a, b) => (a[0] === '' ? -1 : b[0] === '' ? 1 : 0)).map(([g, l]) => `<h3>${esc(g || t('ชุดใหม่'))}</h3><ul class="plain packgrid">${l.map((s) => `<li><button type="button" class="pack" data-id="${esc(s.id)}" data-name="${esc(s.name)}"${sameLang && s.id === now ? ' aria-current="true"' : ''}>${packPic(pics, lang, s.id)}<span class="n">${esc(s.name)}</span><span class="s">${esc(s.id)}${gaps[s.id] ? ' · ' + (!gaps[s.id][0] ? t('ไม่มีรายชื่อ') : gaps[s.id][1] ? t('ไม่ครบ') : t('อาจไม่ครบ')) : ''}</span></button></li>`).join('')}</ul>`);
     body.innerHTML = (q ? '' : `<button type="button" class="nopack" data-id="">${esc(none)}</button>`) + (parts.join('') || `<p class="empty">${t('ไม่พบชุดนี้ ลองเปลี่ยนภาษาด้านบน')}</p>`);
   }
   document.addEventListener('click', (e) => {
@@ -301,6 +302,13 @@
       $(setId).value = now; paintPick(setId);
     } catch (e) { delete setLists[lang]; }
   }
+  /* Says plainly whether the list of a set is complete. `short` has the sets that are not: [cards known, cards in the set or 0 when unknown]. */
+  async function howFull(lang, setId, q) {
+    const x = await Api.more(), s = ((x.short || {})[lang] || {})[setId], fam = lang === 'en' && C.FAMILY[setId], own = `<button type="button" class="link" data-own>${t('ใส่การ์ดเอง')}</button>`;
+    if (s) return `<p class="gap">${s[0] ? (s[1] ? T`รายชื่อชุดนี้ยังไม่ครบ มี ${s[0]} จาก ${s[1]} ใบ` : T`ชุดนี้มีรายชื่อ ${s[0]} ใบ แต่ยังยืนยันไม่ได้ว่าครบ`) : t('แหล่งข้อมูลยังไม่มีรายชื่อการ์ดของชุดนี้')} ${own}</p>`;
+    return fam && !q.name && !q.number ? `<p class="small">${T`รวม Classic Collection และการ์ดพลังงานแล้ว ทั้งหมด ${fam.total} ใบ`}</p>` : '';
+  }
+  $('results').addEventListener('click', (e) => { if (e.target.closest('[data-own]')) $('addManual').click(); });
   const message = (text) => { $('results').innerHTML = `<p class="empty" role="status">${esc(text)}</p>`; };
   async function runSearch() {
     const text = $('q').value.trim(), setId = $('set').value, lang = $('lang').value, no = ++searchNo;
@@ -309,9 +317,11 @@
     try {
       const list = await Api.search(lang, text, setId);
       if (no !== searchNo) return;
+      const full = setId ? await howFull(lang, setId, C.parseQuery(text)) : ''; if (no !== searchNo) return;
+      if (!list.length && full) { $('results').innerHTML = `<div class="empty" role="status">${full}</div>`; return; }
       if (!list.length) return message(t('ไม่พบการ์ด ลองพิมพ์ชื่อให้สั้นลง หรือตรวจภาษาการ์ดและชุดที่เลือก'));
       const LIMIT = 300;
-      $('results').innerHTML = `<div class="found"><div class="row between"><p>${T`พบ ${list.length} ใบ แตะเพื่อดูราคา`}${list.length > LIMIT ? ' ' + T`แสดง ${LIMIT} ใบแรก` : ''}</p><button type="button" class="link" id="closeFound">${t('ปิดผลค้นหา')}</button></div>
+      $('results').innerHTML = `<div class="found"><div class="row between"><p>${T`พบ ${list.length} ใบ แตะเพื่อดูราคา`}${list.length > LIMIT ? ' ' + T`แสดง ${LIMIT} ใบแรก` : ''}</p><button type="button" class="link" id="closeFound">${t('ปิดผลค้นหา')}</button></div>${full}
         <ul class="plain grid">${list.slice(0, LIMIT).map((c) => `<li><button type="button" class="tile" data-found="${esc(c.id)}" data-lang="${esc(lang)}">${picture(c)}<span class="n">${esc(c.name)}</span><span class="s">${esc(c.id)}</span></button></li>`).join('')}</ul></div>`;
     } catch (e) { if (no === searchNo) message(NET); }
   }
@@ -357,6 +367,25 @@
     $('nList').innerHTML = news.items.slice(0, newsShown).map((x) => `<li><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a><span class="small">${esc(day(x.at))} · ${esc(x.source)}</span></li>`).join('');
     $('nMore').hidden = news.items.length <= newsShown;
   }
+  /* ---------- shop ---------- */
+  let shop = null, shopAt = 0, shopShown = 40;
+  const shopLink = (x) => 'https://aquitaz.se/products/' + encodeURIComponent(x[8]).replace(/%25/g, '%');
+  function loadShop() { if (!shop || Date.now() - shopAt > 36e5) { shopAt = Date.now(); shop = newsFile('news/shop.json').then((s) => { if (!s) shop = null; return s; }); } return shop; }
+  async function showShop() {
+    const s = await loadShop(); if (!s) { $('aAt').textContent = NET; return; }
+    const q = $('aFind').value.trim().toLowerCase().split(/\s+/).filter(Boolean), lang = $('aLang').value, by = $('aSort').value;
+    const l = s.items.filter((x) => (!lang || x[0] === lang) && q.every((w) => (x[3] + ' ' + x[4] + ' ' + x[1] + ' ' + x[2]).toLowerCase().includes(w))); if (by) l.sort((a, b) => (a[7] - b[7]) * (by === 'low' ? 1 : -1));
+    $('aAt').textContent = T`พบ ${l.length} ใบ ราคาเมื่อ ${day(s.at)}`;
+    $('aList').innerHTML = l.slice(0, shopShown).map((x) => `<li class="offer"><span><a target="_blank" rel="noopener" href="${shopLink(x)}">${esc(x[3])}</a><br><span class="small">${esc([x[4], x[2], LANGNAME[x[0]], x[5], x[6]].filter(Boolean).join(' · '))}</span></span><b>${inMine(x[7], 'SEK')}</b></li>`).join('');
+    $('aMore').hidden = l.length <= shopShown;
+  }
+  $('aFind').oninput = $('aLang').onchange = $('aSort').onchange = () => { shopShown = 40; showShop(); };
+  $('aMore').onclick = () => { shopShown += 40; showShop(); };
+  $('mMode').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of $('mMode').children) x.setAttribute('aria-pressed', x === b);
+    $('mPrices').hidden = b.dataset.mode !== 'prices'; $('mShop').hidden = b.dataset.mode === 'prices'; if (!$('mShop').hidden) showShop();
+  };
   $('nMore').onclick = () => { newsShown += 12; showNews(); };
   $('nMode').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -412,14 +441,19 @@
       <div>${card.apiId ? `<h2 id="dlgTitle">${esc(card.name)}</h2><p>${esc(card.set)}</p><p class="small">${esc([T`เลข ${card.number}`, card.rarity, t(C.CATEGORIES[card.category] || '')].filter(Boolean).join(' · '))}</p>`
         : `<h2 id="dlgTitle">${t('การ์ดที่ใส่เอง')}</h2><label>${t('ชื่อการ์ด')}<input id="cName" maxlength="200" value="${esc(card.name)}"></label>`}
         ${card.apiId ? `<p class="small">${t('เทียบราคาเอง:')} <a target="_blank" rel="noopener" href="https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${q}">Cardmarket</a>, <a target="_blank" rel="noopener" href="https://www.tcgplayer.com/search/pokemon/product?q=${q}">TCGplayer</a>, <a target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&amp;LH_Complete=1&amp;_nkw=${q}">${t('eBay ที่ขายแล้ว')}</a></p>` : ''}</div>
-      ${card.apiId ? `<fieldset class="full"><legend>${t('ราคาตลาด เลือกแบบที่ตรงกับการ์ดของคุณ')}</legend>${prices || `<p class="empty">${t('ยังไม่มีราคาตลาดของการ์ดใบนี้ ใส่ราคาเองด้านล่างได้')}</p>`}</fieldset>` : ''}
+      ${card.apiId ? `<fieldset class="full"><legend>${t('ราคาตลาด เลือกแบบที่ตรงกับการ์ดของคุณ')}</legend>${prices || `<p class="empty">${t('ยังไม่มีราคาตลาดของการ์ดใบนี้ ใส่ราคาเองด้านล่างได้')}</p>`}</fieldset><div class="full" id="cShop"></div>` : ''}
       <label class="full">${t('จำนวนใบ')}<input id="cQty" type="number" inputmode="numeric" min="1" step="1" value="${card.qty}"></label>
       <label class="full">${t('ได้จากแพ็คไหน')}<select id="cRound"><option value="">${t('ไม่ระบุ')}</option>${state.purchases.map((p) => `<option value="${esc(p.id)}"${p.id === card.purchaseId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
       ${amountRow('cManual', t('ราคาต่อใบที่ใส่เอง'), card.manual, card.apiId ? t('ว่างไว้เพื่อใช้ราคาตลาด') : t('ราคาต่อใบ'))}
       ${amountRow('cSold', t('ขายไปแล้วใบละ'), card.sold, t('ว่างไว้ถ้ายังไม่ขาย'))}
       <div class="full actions"><button class="primary" value="save">${fresh ? t('เพิ่มการ์ด') : t('บันทึก')}</button><button value="cancel">${t('ยกเลิก')}</button>${fresh ? '' : `<button class="del" value="delete">${t('ลบการ์ด')}</button>`}</div>`;
     $('dlg').returnValue = ''; $('dlg').showModal();
+    if (card.apiId) loadShop().then((s) => {
+      const l = current === card && s ? C.offers(s.items, card) : []; if (!l.length) return;
+      $('cShop').innerHTML = `<h3>${t('มีขายที่ร้าน Aquitaz (สวีเดน)')}</h3><ul class="plain">${l.slice(0, 6).map((x) => `<li class="offer"><span>${esc([x[5], x[6]].filter(Boolean).join(' · '))}<br><a target="_blank" rel="noopener" href="${shopLink(x)}">${t('ดูที่ร้าน')}</a></span><b>${inMine(x[7], 'SEK')}</b><button type="button" data-use="${+x[7]}">${t('ใช้ราคานี้')}</button></li>`).join('')}</ul><p class="small">${T`ราคาตั้งขาย ไม่ใช่ราคาที่จะได้ถ้าขายต่อ อัปเดต ${day(s.at)}`}</p>`;
+    });
   }
+  $('cardForm').addEventListener('click', (e) => { const b = e.target.closest('[data-use]'); if (b) { $('cManual').value = b.dataset.use; $('cManualCur').value = 'SEK'; toast(t('ใส่ราคาแล้ว กดบันทึกเพื่อใช้')); } });
   const amountOf = (id) => { const v = $(id).valueAsNumber; return isFinite(v) && v >= 0 ? { amount: v, currency: $(id + 'Cur').value } : null; };
   $('cardForm').onsubmit = (e) => {
     const nameless = $('cName') && !$('cName').value.trim();
@@ -700,6 +734,7 @@
           /* Undo and import replace the objects: find the card again. */
           const live = state.cards.find((x) => x.id === c.id);
           if (f && live && f.setTotal) live.setTotal = f.setTotal;
+          if (f && live && !live.image && f.image) live.image = f.image;
           if (f && live && C.applyPrices(live, f.prices, Date.now())) updated++;
         } catch (e) { failed++; }
         done++; btn.textContent = T`กำลังอัปเดต ${done}/${todo.length}`;

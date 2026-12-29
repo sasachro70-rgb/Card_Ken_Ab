@@ -189,3 +189,14 @@ test('neighbours: two certain cards of one set settle the open ones, marked as a
   assert.deepStrictEqual(go([row(0, x('m', 0.9)), row(0, x('m', 0.9)), row(-1, x('a', 0.9), x('m', 0.9)), row(-1, x('a', 0.9), x('m', 0.7))]), [[0, false], [0, false], [1, true], [-1, false]]);
   assert.deepStrictEqual(go([row(0, x('m', 0.9)), row(-1, x('a', 0.9), x('m', 0.9))]), [[0, false], [-1, false]]);
 });
+test('settle: with Japanese chosen, the English picture stands for the Japanese card; a set sold as one counts as one', () => {
+  const known = { sets: { M6a: '30th', '30th-c': 'Classic' }, twin: { '30th-065': ['M6a-065'] }, names: { 'M6a-065': 'ミュウ', 'M6a-137': 'リザードン' }, of: { 'base1-4': ['30th-c-001', 'M6a-137'] } };
+  const x = (id, n, look) => ({ id: id + '-' + n, localId: n, name: 'X', lang: 'en', look, set: { id, name: id } }), go = (l, lang, setId = '') => { const r = C.settle(l, { lang, setId, numbers: [], known }); return [r.sure, r.list[0].id]; };
+  assert.deepStrictEqual(go([x('30th', '065', 0.95)], 'ja'), [true, 'M6a-065']); assert.deepStrictEqual(go([x('30th', '065', 0.95)], 'en'), [true, '30th-065']);
+  assert.deepStrictEqual(go([x('base1', '4', 0.95)], 'ja'), [true, 'M6a-137']); assert.deepStrictEqual(go([x('base1', '4', 0.95)], 'en', '30th'), [true, '30th-c-001']);
+});
+test('offers: the same language, set and number; promo letters and a wrong number do not matter or do not match', () => {
+  const items = [['en', 'swshp', '133', "Lance's Charizard V", '', 'Near Mint', '', 90, 'a'], ['en', 'me01', '031', "N's Zekrom", '', 'Near Mint', '', 149, 'b'], ['ja', 'S6A', '073', 'Flareon V', '', 'Near Mint', '', 1200, 'c'], ['ja', 'S6A', '073', 'Flareon V', '', 'Good', '', 700, 'd']];
+  const go = (lang, setId, number, name) => C.offers(items, { lang, setId, number, name }).map((x) => x[8]).join('');
+  assert.deepStrictEqual([go('en', 'swshp', 'SWSH133', "Lance's Charizard V"), go('en', 'me01', '031', 'Chi-Yu'), go('ja', 'S6a', '073', 'ブースターV'), go('en', 'S6a', '073', 'Flareon V')], ['a', '', 'dc', '']);
+});

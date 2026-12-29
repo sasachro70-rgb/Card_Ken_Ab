@@ -276,11 +276,30 @@
     ['006', 'Lucario'], ['007', 'Hawlucha', 'sv/sv01/118'], ['008', 'Tyranitar', 'sv/sv02/135'], ['009', 'Absol'], ['010', 'Zoroark'], ['011', 'Metagross'], ['012', 'Jirachi'], ['013', 'Eevee'], ['014', 'Snorlax'], ['015', 'Wooloo']] }];
   const extraCards = (set) => set.cards.map(([n, name, from]) => ({ id: set.id + '-' + n, localId: n, name, image: from ? 'https://assets.tcgdex.net/en/' + from : undefined, from: from ? from.split('/').slice(1).join('-') : null }));
 
+  /* Sold as one set, but spread over several in the database: the Classic Collection and the foil energies come out of 30th Celebration packs. */
+  const FAMILY = { '30th': { total: 199, more: [['30th-c', () => true], ['mee', (n) => +n >= 9 && +n <= 16]] } };
+  const inSet = (setId, x) => x.set.id === setId || !!(FAMILY[setId] && FAMILY[setId].more.some(([id, fits]) => id === x.set.id && fits(x.localId)));
+  /* Several Japanese sets have no pictures of their own: with Japanese chosen, the English card with the same picture stands for the Japanese one. */
+  const japanese = (list, known) => list.flatMap((x) => {
+    const ids = x.lang === 'en' && known && known.twin && known.twin[x.id]; if (!ids) return [x];
+    return ids.map((id) => { const set = id.slice(0, id.lastIndexOf('-')); return Object.assign({}, x, { id, localId: id.slice(set.length + 1), lang: 'ja', name: known.names[id] || x.name, set: { id: set, name: known.sets[set] || set } }); });
+  });
+
+  /* What a shop has of this card. Rows are those of news/shop.json. */
+  function offers(items, card) {
+    const plain = (n) => normNumber(/^(swshp|smp)$/i.test(card.setId) ? String(n).replace(/^[A-Z]+/i, '') : n);
+    if (!card.setId || !card.number) return [];
+    return items.filter((x) => x[0] === card.lang && x[1].toLowerCase() === card.setId.toLowerCase() && plain(x[2]) === plain(card.number) && (card.lang !== 'en' || nameScore(card.name, x[3]) > 0.5)).sort((a, b) => a[7] - b[7]);
+  }
+
   /* Cards that reuse the picture of card x. `known` is look/reprints.json. */
-  function reprints(x, known) {
+  function reprints(x, known, want) {
     if (x.lang !== 'en') return [];
     const make = (id, set, name) => ({ id, localId: id.slice(set.length + 1), lang: 'en', name: x.name, image: x.image, look: x.look, box: x.box, set: { id: set, name }, reprint: true }), out = [];
-    for (const id of ((known && known.of) || {})[x.id] || []) { const set = id.slice(0, id.lastIndexOf('-')); out.push(make(id, set, known.sets[set] || set)); }
+    for (const id of ((known && known.of) || {})[x.id] || []) {
+      const set = id.slice(0, id.lastIndexOf('-')), ja = (known.names || {})[id], c = make(id, set, known.sets[set] || set);
+      if (!ja) out.push(c); else if (want === 'ja') out.push(Object.assign(c, { lang: 'ja', name: ja }));
+    }
     for (const s of EXTRA) for (const c of extraCards(s)) if (c.from ? c.from === x.id : c.name === x.name && s.era.test(x.id)) out.push(make(c.id, s.id, s.name));
     return out;
   }
@@ -300,20 +319,21 @@
 
   function settle(list, { lang, setId, numbers, known, name }) {
     /* A weak picture (glare) counts only together with the name read off the card. The number alone makes it a suggestion, never certain. */
-    let shaky = false;
+    let shaky = false; if (lang === 'ja') list = japanese(list, known);
     if (list[0] && list[0].look < LOOK.min) {
       const fair = list.filter((x) => x.look > LOOK.hint), named = name ? fair.filter((x) => nameScore(x.name, name) > 0.6) : [], nums = numbers.map((n) => normNumber(n.number));
-      shaky = !named.length; list = named.length ? named : fair.slice(0, 4).filter((x) => [x, ...reprints(x, known)].some((y) => nums.includes(normNumber(y.localId))));
+      shaky = !named.length; list = named.length ? named : fair.slice(0, 4).filter((x) => [x, ...reprints(x, known, lang)].some((y) => nums.includes(normNumber(y.localId))));
     }
     const top = list[0]; if (!top) return { list: [], sure: false };
     let near = list.filter((x) => top.look - x.look < LOOK.near), numbered = false;
-    const same = near.flatMap((x) => reprints(x, known));
+    const same = near.flatMap((x) => reprints(x, known, lang));
     /* The original stays first; its reprints follow at once. */
     if (same.length) near = [near[0], ...same, ...near.slice(1)];
     const only = (fits) => { const a = near.filter(fits); if (a.length) near = a; };
     const read = numbers.map((n) => normNumber(n.number));
+    if (lang === 'ja' && near.some((x) => x.reprint)) only((x) => x.lang === 'ja');
     if (near.length > 1 && read.length) { only((x) => read.includes(normNumber(x.localId))); numbered = near.length === 1 && near[0].reprint; }
-    if (near.length > 1 && setId) only((x) => x.set.id === setId);
+    if (near.length > 1 && setId) only((x) => inSet(setId, x));
     /* The chosen language decides only between equally good pictures. */
     if (near.length > 1 && near[0].lang === lang) only((x) => x.lang === lang || near[0].look - x.look < 0.02);
     const rest = list.filter((x) => !near.includes(x) && top.look - x.look < 0.15);
@@ -321,6 +341,6 @@
     const next = Math.max(0, ...rest.map((x) => x.look));
     return { list: near.concat(rest).slice(0, 12), sure: !shaky && near.length === 1 && (numbered || top.look >= 0.87 || (top.look >= 0.8 && top.look - next > 0.1)) };
   }
-  return { neighbours, LOOK, EXTRA, extraCards, reprints, settle, readNumbers, setsOfSize, nameScore, sameCopy, binder, normNumber, KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
+  return { FAMILY, inSet, offers, neighbours, LOOK, EXTRA, extraCards, reprints, settle, readNumbers, setsOfSize, nameScore, sameCopy, binder, normNumber, KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
     parseQuery, isPocketId, filterCards, safeImage, emptyState, normalize };
 });

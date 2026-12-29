@@ -161,8 +161,7 @@
   /* Loads the list of pictures (about 2 MB the first time) before it is needed. */
   function warm() { known(); try { looker(); } catch (e) { /* no workers here: the printed text is read instead */ } }
   /* Which cards reuse an older picture; without the list the number cannot be asked for, but the rest works. */
-  let same = null;
-  const known = () => (same = same || fetch('look/reprints.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => { same = null; return null; }));
+  const known = () => window.CardsApi.known();
   /* Halved step by step: one big jump would leave only every few pixels. */
   function smaller(photo, tall, most) {
     let c = photo, k = 1;

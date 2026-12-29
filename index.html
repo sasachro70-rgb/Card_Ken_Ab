@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=c04486bed9">
+<link rel="stylesheet" href="style.css?v=30ba29513c">
 </head>
 <body>
 <header class="band top">
@@ -146,6 +146,8 @@
   </section>
 
   <section id="p-market" role="tabpanel" aria-labelledby="tab-market" hidden>
+    <div class="seg two" id="mMode"><button type="button" data-mode="prices" aria-pressed="true">ราคาทั้งชุด</button><button type="button" data-mode="shop" aria-pressed="false">ร้าน Aquitaz</button></div>
+    <div id="mPrices">
     <h2>ชุดไหน ใบไหน ราคากำลังขึ้น</h2>
     <form id="marketForm" class="search">
       <label>ภาษาการ์ด<select id="mLang"><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option><option value="th">ไทย</option></select></label>
@@ -163,6 +165,19 @@
       <ul id="mCards" class="plain grid"></ul>
     </div>
     <div id="scans"></div>
+    </div>
+    <div id="mShop" class="read" hidden>
+      <h2>การ์ดที่ร้าน Aquitaz ในสวีเดนขายอยู่</h2>
+      <p class="small">ราคาตั้งขายของร้าน อัปเดตวันละ 2 ครั้ง แตะชื่อเพื่อเปิดหน้าร้าน</p>
+      <div class="filters">
+        <label>ชื่อ ชุด หรือเลขการ์ด<input id="aFind" type="search" placeholder="เช่น Mimikyu M6a"></label>
+        <label>ภาษาการ์ด<select id="aLang"><option value="">ทั้งหมด</option><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option></select></label>
+        <label>เรียงตาม<select id="aSort"><option value="">มาใหม่</option><option value="low">ราคาต่ำก่อน</option><option value="high">ราคาสูงก่อน</option></select></label>
+      </div>
+      <p id="aAt" class="small" role="status"></p>
+      <ul id="aList" class="plain"></ul>
+      <button type="button" id="aMore" hidden>ดูเพิ่ม</button>
+    </div>
   </section>
 </main>
 
@@ -191,14 +206,14 @@
   <div id="packsBody"></div></dialog>
 <dialog id="drv" aria-labelledby="drvTitle"><div id="drvBody"></div></dialog>
 <div id="toast" role="status"></div>
-<script src="core.js?v=c04486bed9"></script>
-<script src="api.js?v=c04486bed9"></script>
-<script src="scan.js?v=c04486bed9"></script>
-<script src="profiles.js?v=c04486bed9"></script>
-<script src="i18n.js?v=c04486bed9"></script>
-<script src="config.js?v=c04486bed9"></script>
-<script src="sync.js?v=c04486bed9"></script>
-<script src="drive.js?v=c04486bed9"></script>
-<script src="ui.js?v=c04486bed9"></script>
+<script src="core.js?v=30ba29513c"></script>
+<script src="api.js?v=30ba29513c"></script>
+<script src="scan.js?v=30ba29513c"></script>
+<script src="profiles.js?v=30ba29513c"></script>
+<script src="i18n.js?v=30ba29513c"></script>
+<script src="config.js?v=30ba29513c"></script>
+<script src="sync.js?v=30ba29513c"></script>
+<script src="drive.js?v=30ba29513c"></script>
+<script src="ui.js?v=30ba29513c"></script>
 </body>
 </html>
