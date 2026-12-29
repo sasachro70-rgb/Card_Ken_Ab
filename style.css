@@ -71,6 +71,12 @@ input[type=range]{padding:0!important;border:0!important;accent-color:var(--link
 .album{margin:0 0 36px}.album+.album{border-top:1px solid var(--line);padding-top:22px}.album h3{font-size:21px}.album progress{height:8px}
 
 dialog{border:0;border-radius:12px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink)}
+.pickset{display:flex;align-items:center;gap:10px;width:100%;text-align:start;font-weight:400;overflow:hidden;padding-block:6px}.pickset>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.pickset .packpic{width:56px;height:34px;flex:none}.pickset .packpic b{font-size:11px}
+.packpic{position:relative;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:var(--panel);color:var(--soft)}.packpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:6%;background:var(--panel)}.packpic.card img{object-fit:cover;object-position:50% 18%;padding:0}
+#packs{width:min(860px,calc(100vw - 24px));height:calc(100dvh - 24px)}.packhead{position:sticky;top:0;z-index:2;background:var(--bg);padding:16px 20px 12px;display:grid;gap:10px;border-bottom:1px solid var(--line)}.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.seg [aria-pressed=true]{background:var(--link);border-color:var(--link);color:#fff}
+#packsBody{padding:14px 20px 24px}#packsBody h3{font-size:18px;margin:22px 0 10px}.packgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}.nopack{width:100%}
+.pack{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;height:100%;padding:8px;text-align:center;font-weight:400;line-height:1.35}.pack .packpic{height:84px;margin-bottom:8px;font-size:18px}.pack .n{display:block;font-weight:600;overflow-wrap:anywhere}.pack .s{display:block;font-size:13px;color:var(--soft)}.pack[aria-current]{outline:3px solid var(--link)}
+.boughtpic{float:inline-start;margin-inline-end:14px}.boughtpic .packpic{width:96px;height:84px}#purchases li{display:flow-root}
 dialog::backdrop{background:#080c1cb3}
 #cardForm{padding:20px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px 20px}
 #cardForm .full{grid-column:1/-1}#cardForm .pair{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}

@@ -269,6 +269,11 @@
     'มีหลายใบที่ภาพคล้ายกัน กำลังอ่านเลขบนการ์ด': 'Flera kort har nästan samma bild. Läser numret på kortet.',
     'ภาพไม่ตรงกับใบไหนชัดเจน กำลังอ่านตัวหนังสือบนการ์ด': 'Bilden passar inget kort tydligt. Läser texten på kortet.',
     'เลื่อนรูปให้การ์ดอยู่ในกรอบก่อน': 'Flytta bilden så att kortet är i ramen först.',
+    'กำลังโหลด…': 'Laddar…',
+    'ไม่พบชุดนี้ ลองเปลี่ยนภาษาด้านบน': 'Hittar inget sådant set. Prova ett annat språk ovan.',
+    'ชุดใหม่': 'Nya set',
+    'ค้นหาชื่อหรือรหัสชุด': 'Sök namn eller kod',
+    'เลือกแพ็ค': 'Välj paket',
   };
   const KEY = root && root.CardsProfiles ? root.CardsProfiles.uiKey(root.CardsProfiles.id) : 'Card_Ken_Ab.ui';
   let lang = 'th';

@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=238f13f4f2">
+<link rel="stylesheet" href="style.css?v=1c4945ab05">
 </head>
 <body>
 <header class="band top">
@@ -40,7 +40,7 @@
     <form id="searchForm" class="search" autocomplete="off" role="search">
       <label class="q">ชื่อการ์ด ใส่เลขการ์ดต่อท้ายได้<input id="q" type="search" enterkeyhint="search" placeholder="เช่น Charizard ex 199"></label>
       <label>ภาษาการ์ด<select id="lang"><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option><option value="th">ไทย</option></select></label>
-      <label>ชุดการ์ด<select id="set"></select></label>
+      <label>ชุดการ์ด<button type="button" class="pickset" data-for="set" data-lang="lang"></button><select id="set" hidden></select></label>
       <button class="primary">ค้นหา</button>
     </form>
     <p class="small">หาไม่เจอ? <button type="button" class="link" id="addManual">เพิ่มการ์ดเองพร้อมใส่ราคา</button></p>
@@ -63,7 +63,7 @@
     <form id="buyForm" autocomplete="off">
       <h2 class="wide">เพิ่มแพ็คที่ซื้อ</h2>
       <label>ภาษา<select id="buyLang"><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option><option value="th">ไทย</option></select></label>
-      <label>ชุดการ์ด<select id="buySet"></select></label>
+      <label>ชุดการ์ด<button type="button" class="pickset" data-for="buySet" data-lang="buyLang"></button><select id="buySet" hidden></select></label>
       <label class="wide">ชื่อเรียก ไม่ใส่ก็ได้<input id="buyName" maxlength="200" placeholder="เช่น ซื้อที่ร้านหน้าโรงเรียน"></label>
       <label>หมวดแพ็ค<select id="buyKind"></select></label>
       <label>วันที่ซื้อ<input id="buyDate" type="date"></label>
@@ -97,7 +97,7 @@
       <div class="filters">
         <label>มาจากแพ็ค<select id="sRound"></select></label>
         <label>ภาษาการ์ด<select id="sLang"><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option><option value="th">ไทย</option></select></label>
-        <label>ชุดการ์ด<select id="sSet"></select></label>
+        <label>ชุดการ์ด<button type="button" class="pickset" data-for="sSet" data-lang="sLang"></button><select id="sSet" hidden></select></label>
       </div>
       <p class="small">ถ้ารู้ว่าแกะจากชุดไหน เลือกไว้ก่อนจะแม่นขึ้นมาก รูปถูกอ่านในเครื่องนี้ ไม่ถูกส่งหรือบันทึกไว้</p>
       <div id="sResult"></div>
@@ -108,7 +108,7 @@
     <h2>ชุดไหน ใบไหน ราคากำลังขึ้น</h2>
     <form id="marketForm" class="search">
       <label>ภาษาการ์ด<select id="mLang"><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option><option value="th">ไทย</option></select></label>
-      <label>แพ็คชุดไหน<select id="mSet"></select></label>
+      <label>แพ็คชุดไหน<button type="button" class="pickset" data-for="mSet" data-lang="mLang"></button><select id="mSet" hidden></select></label>
       <button class="primary" id="mGo">ดูราคาทั้งชุด</button>
     </form>
     <div id="mStatus" role="status"></div>
@@ -143,16 +143,21 @@
 
 <dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="cardForm" novalidate></form></dialog>
 <dialog id="who" aria-labelledby="whoTitle"><div id="whoBody"></div></dialog>
+<dialog id="packs" aria-labelledby="packsTitle">
+  <div class="packhead"><div class="row between"><h2 id="packsTitle">เลือกแพ็ค</h2><button type="button" id="packsClose">ปิด</button></div>
+    <div class="seg" id="packsLang"><button type="button" data-l="en">อังกฤษ</button><button type="button" data-l="ja">ญี่ปุ่น</button><button type="button" data-l="th">ไทย</button></div>
+    <input id="packsFind" type="search" aria-label="ค้นหาชื่อหรือรหัสชุด" placeholder="ค้นหาชื่อหรือรหัสชุด"></div>
+  <div id="packsBody"></div></dialog>
 <dialog id="drv" aria-labelledby="drvTitle"><div id="drvBody"></div></dialog>
 <div id="toast" role="status"></div>
-<script src="core.js?v=238f13f4f2"></script>
-<script src="api.js?v=238f13f4f2"></script>
-<script src="scan.js?v=238f13f4f2"></script>
-<script src="profiles.js?v=238f13f4f2"></script>
-<script src="i18n.js?v=238f13f4f2"></script>
-<script src="config.js?v=238f13f4f2"></script>
-<script src="sync.js?v=238f13f4f2"></script>
-<script src="drive.js?v=238f13f4f2"></script>
-<script src="ui.js?v=238f13f4f2"></script>
+<script src="core.js?v=1c4945ab05"></script>
+<script src="api.js?v=1c4945ab05"></script>
+<script src="scan.js?v=1c4945ab05"></script>
+<script src="profiles.js?v=1c4945ab05"></script>
+<script src="i18n.js?v=1c4945ab05"></script>
+<script src="config.js?v=1c4945ab05"></script>
+<script src="sync.js?v=1c4945ab05"></script>
+<script src="drive.js?v=1c4945ab05"></script>
+<script src="ui.js?v=1c4945ab05"></script>
 </body>
 </html>

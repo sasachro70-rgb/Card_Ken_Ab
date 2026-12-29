@@ -90,13 +90,14 @@
     if (sort === 'profit') rows.sort((a, b) => b.s.profit - a.s.profit);
     else if (sort === 'up') { const m = (r) => (r.g ? r.g.pct : r.seal === null ? -Infinity : r.seal); rows.sort((a, b) => (m(b) > m(a) ? 1 : m(b) < m(a) ? -1 : 0)); }
     else rows.sort((a, b) => b.p.date.localeCompare(a.p.date));
-    $('purchases').innerHTML = rows.map(({ p, s, g, seal }) => `<li><div class="row between"><h3>${esc(p.name)}</h3><b class="${s.unpriced || s.sealedUnpriced || s.unconverted ? '' : tone(s.profit)}">${s.unconverted ? t('ไม่มีอัตราแลกเปลี่ยน') : (s.profit > 0.005 ? t('กำไร') + ' ' : s.profit < -0.005 ? t('ขาดทุน') + ' ' : t('เท่าทุน') + ' ') + show(Math.abs(s.profit))}</b></div>
+    $('purchases').innerHTML = rows.map(({ p, s, g, seal }) => `<li>${p.setId ? `<span class="boughtpic" data-pack="${esc(p.setId)}" data-lang="${esc(p.lang)}"></span>` : ''}<div class="row between"><h3>${esc(p.name)}</h3><b class="${s.unpriced || s.sealedUnpriced || s.unconverted ? '' : tone(s.profit)}">${s.unconverted ? t('ไม่มีอัตราแลกเปลี่ยน') : (s.profit > 0.005 ? t('กำไร') + ' ' : s.profit < -0.005 ? t('ขาดทุน') + ' ' : t('เท่าทุน') + ' ') + show(Math.abs(s.profit))}</b></div>
         <p>${T`${p.packs} แพ็ค`} × ${fmt(p.pricePerPack, p.currency)}${p.extra ? ' + ' + fmt(p.extra, p.currency) : ''} = ${fmt(C.purchaseCost(p), p.currency)}</p>
         ${g ? `<p>${t('การ์ดจากแพ็คนี้')} ${moveText(g.pct)} ${T`เทียบเฉลี่ย ${state.days} วัน`}</p>` : ''}
         ${p.sealed ? `<p>${T`ยังไม่เปิด ${p.sealed} แพ็ค`} ${seal === null ? (p.sealedPrice ? '' : t('ยังไม่มีราคาตอนนี้')) : moveText(seal) + ' ' + t('จากราคาที่ซื้อ')}</p>` : ''}
         <p class="small">${[t(p.kind), p.setName !== p.name ? p.setName : '', p.date ? new Date(p.date + 'T00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '', T`การ์ด ${s.copies} ใบ` + (s.unpriced ? ' ' + T`(${s.unpriced} ใบยังไม่มีราคา)` : '')].filter(Boolean).map(esc).join(' · ')}</p>
         <div class="links">${p.setId ? `<button type="button" class="link" data-market="${esc(p.id)}">${t('ใบไหนในชุดนี้กำลังขึ้น')}</button>` : ''}<button type="button" class="link" data-edit="${esc(p.id)}">${t('แก้ไข')}</button><button type="button" class="link" data-del="${esc(p.id)}">${t('ลบ')}</button></div></li>`)
       .join('') || `<li class="empty">${state.purchases.length ? t('ไม่มีแพ็คในหมวดนี้') : t('ยังไม่มีแพ็ค')}</li>`;
+    if (rows.some((r) => r.p.setId)) loadPics().then((pics) => { for (const x of $('purchases').querySelectorAll('.boughtpic')) x.innerHTML = packPic(pics, x.dataset.lang, x.dataset.pack); });
   }
 
   const byMove = (dir) => (a, b) => {
@@ -241,16 +242,63 @@
   let searchNo = 0;
   const setLists = {}, setTicket = {};
   /* `keep` stays selectable even when the list cannot be loaded, so editing offline never drops a pack's set. */
+  /* ---------- pack chooser with pictures ---------- */
+  /* The hidden <select> keeps the value; the button beside it shows it. TCGdex has set logos and card pictures, no photos of sealed packs. */
+  let packPics = null;
+  const loadPics = () => (packPics = packPics || fetch((location.protocol === 'file:' ? 'https://sasachro70-rgb.github.io/Card_Ken_Ab/' : '') + 'look/packs.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => { packPics = null; return {}; }));
+  function packPic(pics, lang, id) {
+    const [, logo, card] = (pics[lang] || {})[id] || [], ok = (u) => (u && C.safeImage(u) ? u : ''), src = ok(logo) || ok(card);
+    return `<span class="packpic${ok(logo) ? '' : ' card'}"><b>${esc(id)}</b>${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}</span>`;
+  }
+  const pickButton = (setId) => document.querySelector(`[data-for="${setId}"]`);
+  async function paintPick(setId) {
+    const b = pickButton(setId), s = $(setId), o = s.selectedOptions[0], lang = $(b.dataset.lang).value, name = (s.value && o && o.dataset.name) || (o ? o.textContent : '');
+    b.innerHTML = `<span>${esc(name)}</span>`; if (!s.value) return;
+    const id = s.value, pics = await loadPics(); if ($(setId).value === id && $(b.dataset.lang).value === lang) b.innerHTML = packPic(pics, lang, id) + `<span>${esc(name)}</span>`;
+  }
+  let picking = null, packNo = 0;
+  async function showPacks() {
+    const no = ++packNo, { setId, lang } = picking, body = $('packsBody');
+    for (const b of $('packsLang').children) b.setAttribute('aria-pressed', b.dataset.l === lang);
+    if (!setLists[lang] || !packPics) body.innerHTML = `<p class="empty" role="status">${t('กำลังโหลด…')}</p>`;
+    let list, pics;
+    try { [list, pics] = await Promise.all([setLists[lang] = setLists[lang] || Api.sets(lang), loadPics()]); } catch (e) { delete setLists[lang]; if (no === packNo) body.innerHTML = `<p class="empty" role="status">${esc(NET)}</p>`; return; }
+    if (no !== packNo) return;
+    const q = $('packsFind').value.trim().toLowerCase(), info = pics[lang] || {}, groups = new Map(), now = $(setId).value, sameLang = $(pickButton(setId).dataset.lang).value === lang;
+    /* Newest series first. */
+    for (const name of new Set(Object.values(info).map((v) => v[0]).reverse())) groups.set(name, []);
+    for (const s of list) { const g = (info[s.id] || [''])[0]; if (q && !(s.name + ' ' + s.id + ' ' + g).toLowerCase().includes(q)) continue; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
+    const none = $(setId).options[0].textContent;
+    const parts = [...groups].filter(([, l]) => l.length).sort((a, b) => (a[0] === '' ? -1 : b[0] === '' ? 1 : 0)).map(([g, l]) => `<h3>${esc(g || t('ชุดใหม่'))}</h3><ul class="plain packgrid">${l.map((s) => `<li><button type="button" class="pack" data-id="${esc(s.id)}" data-name="${esc(s.name)}"${sameLang && s.id === now ? ' aria-current="true"' : ''}>${packPic(pics, lang, s.id)}<span class="n">${esc(s.name)}</span><span class="s">${esc(s.id)}</span></button></li>`).join('')}</ul>`);
+    body.innerHTML = (q ? '' : `<button type="button" class="nopack" data-id="">${esc(none)}</button>`) + (parts.join('') || `<p class="empty">${t('ไม่พบชุดนี้ ลองเปลี่ยนภาษาด้านบน')}</p>`);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.pickset'); if (!b) return;
+    picking = { setId: b.dataset.for, lang: $(b.dataset.lang).value }; $('packsFind').value = ''; $('packs').showModal(); $('packs').scrollTop = 0; showPacks();
+  });
+  $('packsClose').onclick = () => $('packs').close();
+  $('packsLang').onclick = (e) => { const b = e.target.closest('button'); if (b) { picking.lang = b.dataset.l; $('packs').scrollTop = 0; showPacks(); } };
+  $('packsFind').oninput = showPacks;
+  $('packsBody').onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const { setId, lang } = picking, langId = pickButton(setId).dataset.lang; $('packs').close();
+    /* The language box follows the pack that was picked. */
+    if ($(langId).value !== lang) { $(langId).value = lang; if (langId === 'lang') { state.lang = lang; save(); $('results').innerHTML = ''; } }
+    if (b.dataset.id) { const f = fillSets(langId, setId, b.dataset.id, b.dataset.name); $(setId).dispatchEvent(new Event('change')); await f; } else { $(setId).value = ''; $(setId).dispatchEvent(new Event('change')); }
+    paintPick(setId);
+  };
+
   async function fillSets(langId, setId, keep, keepName) {
     const lang = $(langId).value, none = setId === 'set' ? t('ทุกชุด') : setId === 'mSet' ? t('เลือกชุด') : setId === 'sSet' ? t('ไม่รู้ ให้แอปหาให้') : t('ไม่ระบุ'), ticket = setTicket[setId] = {};
     const option = (id, name, text) => `<option value="${esc(id)}" data-name="${esc(name)}">${esc(text)}</option>`;
     $(setId).innerHTML = `<option value="">${none}</option>` + (keep ? option(keep, keepName, keepName) : ''); if (keep) $(setId).value = keep;
+    paintPick(setId);
     try {
       const list = await (setLists[lang] = setLists[lang] || Api.sets(lang));
       if (setTicket[setId] !== ticket) return;
       const now = $(setId).value;
       $(setId).innerHTML = `<option value="">${none}</option>` + (keep && !list.some((x) => x.id === keep) ? option(keep, keepName, keepName) : '') + list.map((x) => option(x.id, x.name, `${x.name} (${x.id})`)).join('');
-      $(setId).value = now;
+      $(setId).value = now; paintPick(setId);
     } catch (e) { delete setLists[lang]; }
   }
   const message = (text) => { $('results').innerHTML = `<p class="empty" role="status">${esc(text)}</p>`; };
@@ -371,7 +419,7 @@
     const c = state.cards.find((x) => x.id === b.dataset.card); if (c) openCard(c, false);
   };
   /* A missing scan leaves the "no picture" text visible. */
-  document.addEventListener('error', (e) => { if (e.target.matches && e.target.matches('.pic img')) e.target.remove(); }, true);
+  document.addEventListener('error', (e) => { if (e.target.matches && e.target.matches('.pic img, .packpic img')) e.target.remove(); }, true);
 
   /* ---------- photo mode ---------- */
   const view = { stream: null, still: null, zoom: 1, x: 0, y: 0, busy: false, no: 0 };
