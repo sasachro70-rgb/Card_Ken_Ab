@@ -1,0 +1,222 @@
+/* Pokémon pack profit/loss – calculations and data shapes. No DOM and no network here, so Node can test it. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.CardsCore = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const CURRENCIES = ['SEK', 'THB', 'EUR', 'USD'];
+  const LANGS = ['en', 'ja', 'th'];
+  const SOURCES = { cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer' };
+
+  const KINDS = ['ซองเดี่ยว', 'กล่อง', 'ชุดพิเศษ / ETB', 'อื่น ๆ'];
+  const CATEGORIES = { Pokemon: 'โปเกมอน', Trainer: 'เทรนเนอร์', Energy: 'พลังงาน' };
+
+  const positive = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null);
+  const first = (obj, keys) => {
+    for (const k of keys) { const v = positive(obj[k]); if (v !== null) return v; }
+    return null;
+  };
+
+  /* TCGdex `pricing` object → flat list of prices to choose from.
+     Cardmarket's "-holo" columns are the foil/reverse printing; the plain columns are the card's ordinary printing.
+     A marketplace writes 0 for "no data", so 0 is treated as missing. */
+  function priceOptions(pricing) {
+    const out = [];
+    if (!pricing || typeof pricing !== 'object') return out;
+    const cm = pricing.cardmarket;
+    if (cm && typeof cm === 'object') {
+      for (const [variant, s] of [['normal', ''], ['holo', '-holo']]) {
+        const amount = first(cm, ['trend' + s, 'avg30' + s, 'avg7' + s, 'avg' + s, 'low' + s]);
+        if (amount !== null) out.push({ source: 'cardmarket', variant, amount, currency: 'EUR', avg7: positive(cm['avg7' + s]), avg30: positive(cm['avg30' + s]), trend: positive(cm['trend' + s]) !== null });
+      }
+    }
+    const tp = pricing.tcgplayer;
+    if (tp && typeof tp === 'object') {
+      for (const variant of Object.keys(tp)) {
+        const p = tp[variant];
+        if (!p || typeof p !== 'object') continue;
+        const amount = first(p, ['marketPrice', 'midPrice', 'lowPrice']);
+        if (amount !== null) out.push({ source: 'tcgplayer', variant, amount, currency: 'USD' });
+      }
+    }
+    return out;
+  }
+
+  const keyOf = (o) => o.source + '|' + o.variant;
+
+  function defaultChoice(options, preferred) {
+    const o = options.find((x) => x.source === preferred) || options[0];
+    return o ? keyOf(o) : null;
+  }
+
+  /* New prices from the API. If the chosen printing is gone, the last known prices stay – a refresh never turns a value into nothing. */
+  function applyPrices(card, options, now) {
+    if (!options.length) return false;
+    if (card.choice && !options.some((o) => keyOf(o) === card.choice)) return false;
+    card.prices = options;
+    if (!card.choice) card.choice = defaultChoice(options);
+    card.priceAt = now;
+    return true;
+  }
+
+  /* rates = units of each currency per 1 EUR. null when a needed rate is unknown. */
+  function convert(amount, from, to, rates) {
+    if (from === to) return amount;
+    const r = Object.assign({}, rates, { EUR: 1 });
+    if (!positive(r[from]) || !positive(r[to])) return null;
+    return (amount / r[from]) * r[to];
+  }
+
+  /* Price per copy: sold price, else the user's own price, else the marketplace price. */
+  function unitPrice(card) {
+    if (card.sold) return { kind: 'sold', amount: card.sold.amount, currency: card.sold.currency };
+    if (card.manual) return { kind: 'manual', amount: card.manual.amount, currency: card.manual.currency };
+    const o = (card.prices || []).find((x) => keyOf(x) === card.choice);
+    return o ? { kind: 'market', amount: o.amount, currency: o.currency, source: o.source, variant: o.variant } : null;
+  }
+
+  /* Price now against the 7- or 30-day average, as a fraction (0.1 = up 10%). Only Cardmarket has averages, so a card
+     priced by TCGplayer borrows the direction of the matching Cardmarket printing. Sold and self-priced cards have none. */
+  function movement(card, days) {
+    if (card.sold || card.manual) return null;
+    const prices = card.prices || [];
+    const chosen = prices.find((x) => keyOf(x) === card.choice);
+    if (!chosen) return null;
+    const cm = chosen.source === 'cardmarket' ? chosen
+      : prices.find((x) => x.source === 'cardmarket' && x.variant === (/reverse/.test(chosen.variant) ? 'holo' : 'normal'));
+    const before = cm && cm.trend ? positive(cm[days === 7 ? 'avg7' : 'avg30']) : null;
+    return before === null ? null : cm.amount / before - 1;
+  }
+  const direction = (m) => (m === null ? 'none' : m >= 0.02 ? 'up' : m <= -0.02 ? 'down' : 'flat');
+
+  /* The same for a group of cards, weighted by value. */
+  function groupMovement(cards, days, cur, rates) {
+    let now = 0, before = 0, up = 0, down = 0, covered = 0;
+    for (const c of cards) {
+      const m = movement(c, days), u = m === null ? null : unitPrice(c);
+      const v = u && convert(u.amount * (c.qty || 1), u.currency, cur, rates);
+      if (!v) continue;
+      covered++; now += v; before += v / (1 + m);
+      if (direction(m) === 'up') up++; else if (direction(m) === 'down') down++;
+    }
+    return covered ? { pct: now / before - 1, delta: now - before, now, up, down, covered } : null;
+  }
+
+  const purchaseCost = (p) => p.packs * p.pricePerPack + (p.extra || 0);
+
+  function summarize(state, purchaseId) {
+    const cur = state.currency, rates = state.rates;
+    const s = { packs: 0, cost: 0, value: 0, sold: 0, copies: 0, unpriced: 0, unconverted: 0, sealed: 0, sealedUnpriced: 0 };
+    for (const p of state.purchases) {
+      if (purchaseId !== undefined && p.id !== purchaseId) continue;
+      s.packs += p.packs;
+      const c = convert(purchaseCost(p), p.currency, cur, rates);
+      if (c === null) s.unconverted++; else s.cost += c;
+      if (p.sealed) {
+        s.sealed += p.sealed;
+        const v = p.sealedPrice ? convert(p.sealed * p.sealedPrice, p.currency, cur, rates) : null;
+        if (!p.sealedPrice) s.sealedUnpriced += p.sealed; else if (v !== null) s.value += v;
+      }
+    }
+    for (const c of state.cards) {
+      if (purchaseId !== undefined && c.purchaseId !== purchaseId) continue;
+      s.copies += c.qty;
+      const u = unitPrice(c);
+      if (!u) { s.unpriced += c.qty; continue; }
+      const v = convert(u.amount * c.qty, u.currency, cur, rates);
+      if (v === null) { s.unconverted++; continue; }
+      s.value += v;
+      if (u.kind === 'sold') s.sold += v;
+    }
+    s.profit = s.value - s.cost;
+    s.percent = s.cost > 0 ? (s.profit / s.cost) * 100 : null;
+    s.costPerPack = s.packs ? s.cost / s.packs : null;
+    s.valuePerPack = s.packs ? s.value / s.packs : null;
+    return s;
+  }
+
+  /* "Charizard 4/102" → { name:'Charizard', number:'4' } */
+  function parseQuery(q) {
+    const words = String(q || '').trim().split(/\s+/).filter(Boolean);
+    const m = words.length && /^#?([A-Za-z]{0,4}\d+[a-z]?)(?:\/\w+)?$/.exec(words[words.length - 1]);
+    if (!m) return { name: words.join(' '), number: null };
+    return { name: words.slice(0, -1).join(' '), number: m[1] };
+  }
+  const normNumber = (n) => String(n).toUpperCase().replace(/^([A-Z]*)0+(?=\d)/, '$1');
+
+  /* TCG Pocket is a phone game: those cards cannot be pulled from a real pack. */
+  const isPocketId = (id) => /^(?:[A-C]\d+[a-z]?|P-[A-C])(?:-|$)/.test(id);
+
+  function filterCards(cards, parsed) {
+    const real = cards.filter((c) => c && c.id && !isPocketId(c.id) && !/\/tcgp\//.test(c.image || ''));
+    const name = parsed.name.toLowerCase();
+    const named = name ? real.filter((c) => String(c.name).toLowerCase().includes(name)) : real;
+    if (!parsed.number) return named;
+    return named.filter((c) => normNumber(c.localId) === normNumber(parsed.number));
+  }
+
+  const safeImage = (u) => (typeof u === 'string' && /^https:\/\/assets\.tcgdex\.net\/[\w./%-]+$/.test(u) ? u : null);
+
+  const emptyState = () => ({
+    version: 1, currency: 'SEK', source: 'cardmarket', lang: 'en', days: 30, scans: [],
+    rates: {}, ratesAt: null, ratesManual: false, purchases: [], cards: [],
+  });
+
+  /* Anything from storage or a backup file passes through here, so a broken file can never break the page. */
+  function normalize(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.purchases) || !Array.isArray(raw.cards)) return null;
+    const s = emptyState();
+    const str = (v, n) => (typeof v === 'string' ? v.slice(0, n || 200) : '');
+    const cur = (v) => (CURRENCIES.includes(v) ? v : 'SEK');
+    const num = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0);
+    const whole = (v) => Math.max(1, Math.floor(num(v)));
+    const money = (m) => (m && typeof m === 'object' && typeof m.amount === 'number' && isFinite(m.amount) && m.amount >= 0
+      ? { amount: m.amount, currency: cur(m.currency) } : null);
+    s.currency = cur(raw.currency);
+    if (SOURCES[raw.source]) s.source = raw.source;
+    if (LANGS.includes(raw.lang)) s.lang = raw.lang;
+    s.days = raw.days === 7 ? 7 : 30;
+    for (const c of CURRENCIES) if (raw.rates && positive(raw.rates[c])) s.rates[c] = raw.rates[c];
+    s.ratesAt = num(raw.ratesAt) || null;
+    s.ratesManual = raw.ratesManual === true;
+    const ids = new Set();
+    const uid = (v, prefix) => {
+      let id = str(v, 60);
+      if (!id || ids.has(id)) { let i = 1; while (ids.has(prefix + i)) i++; id = prefix + i; }
+      ids.add(id); return id;
+    };
+    for (const p of raw.purchases) {
+      if (!p || typeof p !== 'object') continue;
+      s.purchases.push({
+        id: uid(p.id, 'p'), name: str(p.name) || 'ไม่มีชื่อ', date: /^\d{4}-\d\d-\d\d$/.test(p.date) ? p.date : '',
+        packs: whole(p.packs), pricePerPack: num(p.pricePerPack), extra: num(p.extra), currency: cur(p.currency),
+        kind: KINDS.includes(p.kind) ? p.kind : KINDS[0], setId: str(p.setId, 60) || null, setName: str(p.setName), lang: LANGS.includes(p.lang) ? p.lang : 'en',
+        sealed: Math.min(whole(p.packs), Math.floor(num(p.sealed))), sealedPrice: positive(p.sealedPrice),
+      });
+    }
+    const rounds = new Set(s.purchases.map((p) => p.id));
+    for (const c of raw.cards) {
+      if (!c || typeof c !== 'object') continue;
+      const prices = (Array.isArray(c.prices) ? c.prices : []).filter((o) => o && SOURCES[o.source] && positive(o.amount) && CURRENCIES.includes(o.currency))
+        .map((o) => ({ source: o.source, variant: str(o.variant, 60), amount: o.amount, currency: o.currency,
+          ...(o.source === 'cardmarket' ? { avg7: positive(o.avg7), avg30: positive(o.avg30), trend: o.trend === true } : {}) }));
+      s.cards.push({
+        id: uid(c.id, 'c'), apiId: str(c.apiId, 60) || null, lang: LANGS.includes(c.lang) ? c.lang : 'en',
+        name: str(c.name) || 'ไม่มีชื่อ', set: str(c.set), setId: str(c.setId, 60) || null, rarity: str(c.rarity, 60), category: CATEGORIES[c.category] ? c.category : '', number: str(c.number, 20), image: safeImage(c.image),
+        qty: whole(c.qty), prices, choice: prices.some((o) => keyOf(o) === c.choice) ? c.choice : defaultChoice(prices),
+        priceAt: num(c.priceAt) || null, manual: money(c.manual), sold: money(c.sold),
+        purchaseId: rounds.has(c.purchaseId) ? c.purchaseId : null,
+      });
+    }
+    for (const x of Array.isArray(raw.scans) ? raw.scans.slice(0, 60) : []) {
+      if (!x || !LANGS.includes(x.lang) || !str(x.id, 60)) continue;
+      const pct = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+      s.scans.push({ lang: x.lang, id: str(x.id, 60), name: str(x.name), at: num(x.at), p7: pct(x.p7), p30: pct(x.p30), eur: num(x.eur) });
+    }
+    return s;
+  }
+
+  return { KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
+    parseQuery, isPocketId, filterCards, safeImage, emptyState, normalize };
+});

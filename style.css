@@ -1,0 +1,69 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1424);--ink:light-dark(#141b33,#eceffa);--soft:light-dark(#545d78,#a9b2cf);--line:light-dark(#ccd2e3,#333c5c);
+--panel:light-dark(#eef2ff,#1a2140);--blue:light-dark(#2145b8,#1b3795);--link:light-dark(#2145b8,#9db4ff);--yellow:#ffd43b;--up:light-dark(#08703f,#5fd699);--down:light-dark(#b3202f,#ff919a)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai","Noto Sans Thai",Thonburi,"Leelawadee UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Kanit,"IBM Plex Sans Thai","Noto Sans Thai",sans-serif;font-weight:600;line-height:1.25;margin:0;text-wrap:balance}
+h1{font-size:22px}h2{font-size:28px;margin-bottom:16px}h3{font-size:17px;font-weight:500;overflow-wrap:anywhere}
+p{margin:0}.small{font-size:14px;color:var(--soft)}.plain{list-style:none;margin:0;padding:0}
+.band{padding:clamp(24px,3.5vw,48px) max(calc((100vw - 1240px)/2),5vw,16px)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.between{justify-content:space-between;align-items:center}
+.up{color:var(--up)}.down{color:var(--down)}a{color:var(--link)}
+
+.top{background:var(--blue);color:#fff;padding-top:20px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:clamp(20px,3vw,40px)}
+.cur{display:flex;align-items:center;gap:10px;color:#fff}.cur select{width:auto}
+#summary{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px clamp(24px,5vw,72px);align-items:center}
+#summary .big{font-size:clamp(44px,7vw,84px);line-height:1.05;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#summary .verdict{font-size:20px;font-weight:500}
+.bars{display:grid;gap:14px}.bars p{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.bars i{display:block;height:26px;min-width:3px;border-radius:3px;background:#a9bdf7;margin-top:4px}.bars .val i{background:var(--yellow)}
+.facts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 32px;margin:0}.facts div{display:flex;gap:8px}.facts dt{color:#dbe4ff}.facts dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.warn{grid-column:1/-1;border-top:1px solid #ffffff59;padding-top:12px}
+
+.tools{display:flex;flex-wrap:wrap;gap:8px 20px}
+.tabs{display:flex;background:light-dark(#17327f,#121f52);padding:0 max(calc((100vw - 1240px)/2),5vw,16px);position:sticky;top:0;z-index:3}
+.tabs button{border:0;border-radius:0;color:#fff;font:500 18px Kanit,"IBM Plex Sans Thai",sans-serif;min-height:56px;padding:8px clamp(12px,3vw,28px);border-bottom:4px solid transparent}
+.tabs button:hover{background:#ffffff1f}.tabs [aria-selected=true]{border-color:var(--yellow)}.tabs :focus-visible{outline-color:var(--yellow);outline-offset:-4px}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,4vw,64px);align-items:start}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 14px}
+#results+.row{margin-bottom:14px}#results+.row h2{margin:0}
+#mStatus{margin:18px 0}#mStatus .big{font-size:40px}progress{width:100%;height:14px;accent-color:var(--link)}
+#scans{margin-top:36px}#scans h3{font-size:20px;margin-bottom:6px}#scans button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 4px}#scans b{text-align:end}
+label{display:block;font-size:14px;font-weight:500}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:6px}
+input:not([type=radio]):not([type=checkbox]),select{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid light-dark(#7d87a6,#6a7599);background:var(--bg);color:var(--ink)}
+button{border:1px solid light-dark(#7d87a6,#6a7599);background:transparent;color:inherit;padding:8px 16px;font-weight:500;cursor:pointer}
+button:hover{background:var(--panel)}button:disabled{opacity:.6;cursor:default}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.primary:hover{filter:brightness(1.15)}
+button.link{border:0;padding:4px 0;color:var(--link);text-decoration:underline;font-size:14px;background:none}
+:focus-visible{outline:3px solid light-dark(#2145b8,#ffd43b);outline-offset:2px}.top :focus-visible{outline-color:var(--yellow)}
+#buyForm h2{margin:0}#buyForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:var(--panel);padding:16px;border-radius:10px}
+.wide{grid-column:1/-1}.total{font-weight:600;font-variant-numeric:tabular-nums}
+#purchases li{padding:16px 0;border-bottom:1px solid var(--line)}#purchases b,#cards b{font-variant-numeric:tabular-nums}
+#purchases .links{display:flex;gap:20px}
+.empty{color:var(--soft);padding:16px 0}
+.search{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) auto;gap:12px;align-items:end}.search .q{grid-column:1/-1}
+#results{margin:12px 0 24px}#results:empty{margin:24px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 14px;margin-top:14px}.grid .empty{grid-column:1/-1}
+.found{background:var(--panel);border-radius:10px;padding:14px;max-height:560px;overflow:auto}
+.found .grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.tile{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;height:100%;border:0;padding:0;text-align:start;border-radius:6px;font-weight:400;line-height:1.4}
+.tile:hover{background:none}.tile:hover .pic{outline:3px solid var(--link)}
+.pic{display:grid;place-items:center;aspect-ratio:63/88;width:100%;border-radius:4.5%/3.2%;background:var(--panel);border:1px solid var(--line);overflow:hidden;color:var(--soft);font-size:14px;text-align:center;margin-bottom:8px;position:relative}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile .mv{font-size:14px}.tile .n{display:block;font-weight:600;overflow-wrap:anywhere}.tile .s{display:block;font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+
+dialog{border:0;border-radius:12px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#080c1cb3}
+#cardForm{padding:20px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px 20px}
+#cardForm .full{grid-column:1/-1}#cardForm .pair{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:600;padding:0;margin-bottom:4px}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line);font-size:15px;font-weight:400;cursor:pointer}.opt span{flex:1}.opt b{font-variant-numeric:tabular-nums;text-align:end}
+input[type=radio]{min-height:0;width:20px;height:20px;accent-color:light-dark(#2145b8,#9db4ff);flex:none}
+.actions{display:flex;flex-wrap:wrap;gap:10px}.actions .del{margin-inline-start:auto;color:var(--down)}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:16px;align-items:center;width:max-content;max-width:calc(100vw - 32px);background:light-dark(#141b33,#eceffa);color:light-dark(#fff,#141b33);padding:8px 18px;border-radius:8px;z-index:5}
+#toast:empty{display:none}#toast button{border:0;color:inherit;text-decoration:underline;background:none}
+footer{border-top:1px solid var(--line);display:grid;gap:18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:list-item;padding-top:8px}#rateForm label{width:150px}footer .small{max-width:75ch}
+@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.tools{width:100%;flex-wrap:nowrap}.cur{flex:1 1 0;display:block}.cur select{width:100%}#summary{grid-template-columns:minmax(0,1fr)}.search{grid-template-columns:repeat(2,minmax(0,1fr))}.search button{grid-column:1/-1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.found .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px}#cardForm{grid-template-columns:90px minmax(0,1fr);padding:16px}}

@@ -1,0 +1,122 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const C = require('./core.js');
+
+// Shape copied from the TCGdex documentation (markets-prices).
+const PRICING = {
+  cardmarket: { updated: '2025-08-05T00:42:15.000Z', unit: 'EUR', avg: 0.08, low: 0.02, trend: 0.08, avg30: 0.08, 'low-holo': 0.03, 'trend-holo': 0.21 },
+  tcgplayer: { updated: '2025-08-05T20:07:54.000Z', unit: 'USD', normal: { lowPrice: 0.02, midPrice: 0.17, marketPrice: 0.09 }, 'reverse-holofoil': { lowPrice: 0.09, marketPrice: 0.23 } },
+};
+const rates = { USD: 1.25, THB: 40, SEK: 10 };
+const base = (o) => Object.assign(C.emptyState(), { rates, currency: 'THB' }, o);
+
+test('prices from both marketplaces, metadata ignored', () => {
+  assert.deepStrictEqual(C.priceOptions(PRICING).map((o) => [C.keyOf(o), o.amount, o.currency]), [
+    ['cardmarket|normal', 0.08, 'EUR'], ['cardmarket|holo', 0.21, 'EUR'],
+    ['tcgplayer|normal', 0.09, 'USD'], ['tcgplayer|reverse-holofoil', 0.23, 'USD']]);
+  assert.deepStrictEqual(C.priceOptions({ cardmarket: null, tcgplayer: null }), []);
+  assert.deepStrictEqual(C.priceOptions(undefined), []);
+});
+
+test('0 means no data and falls through to the next figure', () => {
+  assert.strictEqual(C.priceOptions({ cardmarket: { trend: 0, avg30: 3 } })[0].amount, 3);
+  assert.strictEqual(C.priceOptions({ cardmarket: { trend: 0 } }).length, 0);
+});
+
+test('currency conversion', () => {
+  assert.strictEqual(C.convert(5, 'USD', 'THB', rates), 160);
+  assert.strictEqual(C.convert(5, 'EUR', 'THB', rates), 200);
+  assert.strictEqual(C.convert(5, 'THB', 'THB', {}), 5);
+  assert.strictEqual(C.convert(5, 'USD', 'THB', {}), null);
+});
+
+test('profit and loss, in total and per round', () => {
+  const s = base({
+    purchases: [{ id: 'a', packs: 10, pricePerPack: 150, extra: 50, currency: 'THB' }, { id: 'b', packs: 2, pricePerPack: 5, extra: 0, currency: 'EUR' }],
+    cards: [
+      { qty: 2, purchaseId: 'a', prices: C.priceOptions({ cardmarket: { trend: 25 } }), choice: 'cardmarket|normal' },
+      { qty: 1, purchaseId: 'b', prices: [], sold: { amount: 100, currency: 'THB' } },
+      { qty: 3, purchaseId: null, prices: [], choice: null },
+    ],
+  });
+  const t = C.summarize(s);
+  assert.strictEqual(t.packs, 12);
+  assert.strictEqual(t.cost, 1950);
+  assert.strictEqual(t.value, 2100);
+  assert.strictEqual(t.sold, 100);
+  assert.strictEqual(t.profit, 150);
+  assert.strictEqual(t.unpriced, 3);
+  assert.strictEqual(C.summarize(s, 'a').profit, 450);
+  assert.strictEqual(C.summarize(s, 'b').profit, -300);
+});
+
+test('no purchases: no percentage and no division by zero; missing rate is reported', () => {
+  const t = C.summarize(base({}));
+  assert.strictEqual(t.percent, null);
+  assert.strictEqual(t.costPerPack, null);
+  const u = C.summarize(base({ rates: {}, purchases: [{ id: 'a', packs: 1, pricePerPack: 5, currency: 'EUR' }] }));
+  assert.strictEqual(u.unconverted, 1);
+});
+
+test('sold beats own price, own price beats market', () => {
+  const c = { prices: C.priceOptions(PRICING), choice: 'tcgplayer|normal', manual: { amount: 9, currency: 'THB' }, sold: { amount: 7, currency: 'THB' } };
+  assert.strictEqual(C.unitPrice(c).kind, 'sold');
+  c.sold = null; assert.strictEqual(C.unitPrice(c).amount, 9);
+  c.manual = null; assert.strictEqual(C.unitPrice(c).amount, 0.09);
+});
+
+test('a refresh without the chosen printing keeps the last known price', () => {
+  const c = { prices: C.priceOptions(PRICING), choice: 'cardmarket|holo', priceAt: 1 };
+  assert.strictEqual(C.applyPrices(c, [], 2), false);
+  assert.strictEqual(C.applyPrices(c, C.priceOptions({ cardmarket: { trend: 1 } }), 2), false);
+  assert.strictEqual(C.unitPrice(c).amount, 0.21);
+  assert.strictEqual(C.applyPrices(c, C.priceOptions({ cardmarket: { 'trend-holo': 1 } }), 3), true);
+  assert.strictEqual(C.unitPrice(c).amount, 1);
+});
+
+test('search text: name with collector number', () => {
+  assert.deepStrictEqual(C.parseQuery('Charizard ex 006/165'), { name: 'Charizard ex', number: '006' });
+  assert.deepStrictEqual(C.parseQuery('Porygon2'), { name: 'Porygon2', number: null });
+  assert.deepStrictEqual(C.parseQuery('TG12'), { name: '', number: 'TG12' });
+  const list = [{ id: 'sv03.5-006', localId: '006', name: 'Charizard ex' }, { id: 'sv03.5-199', localId: '199', name: 'Charizard ex' }, { id: 'A1-006', localId: '006', name: 'Charizard ex' }];
+  assert.deepStrictEqual(C.filterCards(list, C.parseQuery('charizard 6')).map((c) => c.id), ['sv03.5-006']);
+  assert.ok(C.isPocketId('P-A-001') && C.isPocketId('A1a') && !C.isPocketId('SV1a-001') && !C.isPocketId('base1-4'));
+});
+
+test('stored and imported data is cleaned', () => {
+  assert.strictEqual(C.normalize(null), null);
+  assert.strictEqual(C.normalize({ purchases: 1 }), null);
+  const s = C.normalize({ currency: 'XXX', purchases: [{ id: 'a', packs: -4, pricePerPack: 'x' }], cards: [{ id: 'a', qty: 0, image: 'javascript:alert(1)', purchaseId: 'zzz' }, null] });
+  assert.strictEqual(s.currency, 'SEK');
+  assert.strictEqual(s.purchases[0].packs, 1);
+  assert.strictEqual(s.cards.length, 1);
+  assert.notStrictEqual(s.cards[0].id, 'a');
+  assert.strictEqual(s.cards[0].image, null);
+  assert.strictEqual(s.cards[0].purchaseId, null);
+  assert.deepStrictEqual(C.normalize(JSON.parse(JSON.stringify(s))), s);
+});
+
+const CM = (trend, avg7, avg30, extra) => C.priceOptions({ cardmarket: Object.assign({ trend, avg7, avg30 }, extra) });
+test('movement against the 7- and 30-day averages', () => {
+  const c = { qty: 1, prices: CM(110, 220, 100), choice: 'cardmarket|normal' };
+  assert.ok(Math.abs(C.movement(c, 30) - 0.1) < 1e-9);
+  assert.strictEqual(C.movement(c, 7), -0.5);
+  assert.strictEqual(C.movement(Object.assign({}, c, { sold: { amount: 1, currency: 'THB' } }), 30), null);
+  assert.strictEqual(C.movement({ prices: CM(0, 5, 5), choice: 'cardmarket|normal' }, 30), null);
+});
+test('a TCGplayer price borrows the matching Cardmarket printing', () => {
+  const prices = C.priceOptions({ cardmarket: { trend: 2, avg30: 1, 'trend-holo': 1, 'avg30-holo': 2 }, tcgplayer: { normal: { marketPrice: 9 }, 'reverse-holofoil': { marketPrice: 9 } } });
+  assert.strictEqual(C.movement({ prices, choice: 'tcgplayer|normal' }, 30), 1);
+  assert.strictEqual(C.movement({ prices, choice: 'tcgplayer|reverse-holofoil' }, 30), -0.5);
+});
+test('group movement is weighted by value', () => {
+  const g = C.groupMovement([{ qty: 2, prices: CM(20, 1, 10), choice: 'cardmarket|normal' }, { qty: 1, prices: CM(5, 1, 10), choice: 'cardmarket|normal' }, { qty: 1, prices: [], choice: null }], 30, 'EUR', {});
+  assert.deepStrictEqual([g.now, g.delta, g.up, g.down, g.covered], [45, 15, 1, 1, 2]);
+  assert.strictEqual(C.groupMovement([], 30, 'EUR', {}), null);
+});
+test('unopened packs count at today\'s pack price', () => {
+  const p = { id: 'a', packs: 10, pricePerPack: 100, currency: 'THB', sealed: 4, sealedPrice: 300 };
+  assert.strictEqual(C.summarize(base({ purchases: [p] })).profit, 200);
+  assert.strictEqual(C.summarize(base({ purchases: [Object.assign({}, p, { sealedPrice: null })] })).sealedUnpriced, 4);
+});

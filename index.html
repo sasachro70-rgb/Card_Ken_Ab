@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Card_Ken_Ab</title>
+<meta name="description" content="คำนวณกำไรขาดทุนการ์ดโปเกมอนจากแพ็คที่ซื้อและราคาตลาดจริง">
+<meta name="theme-color" content="#2145b8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <div class="bar">
+    <h1>Card_Ken_Ab</h1>
+    <div class="tools"><label class="cur">เทียบกับ
+      <select id="days"><option value="7">เฉลี่ย 7 วัน</option><option value="30">เฉลี่ย 30 วัน</option></select></label>
+    <label class="cur">แสดงเป็น
+      <select id="currency"><option value="SEK">โครนาสวีเดน (SEK)</option><option value="THB">บาท (THB)</option><option value="EUR">ยูโร (EUR)</option><option value="USD">ดอลลาร์ (USD)</option></select>
+    </label></div>
+  </div>
+  <section id="summary" aria-live="polite"></section>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="หมวด">
+  <button role="tab" id="tab-cards" aria-controls="p-cards">การ์ด</button><button role="tab" id="tab-packs" aria-controls="p-packs">แพ็ค</button><button role="tab" id="tab-market" aria-controls="p-market">ราคากำลังขึ้น</button>
+</nav>
+<main class="band">
+  <section id="p-cards" role="tabpanel" aria-labelledby="tab-cards">
+    <h2>เพิ่มการ์ดที่ได้</h2>
+    <form id="searchForm" class="search" autocomplete="off" role="search">
+      <label class="q">ชื่อการ์ด ใส่เลขการ์ดต่อท้ายได้<input id="q" type="search" enterkeyhint="search" placeholder="เช่น Charizard ex 199"></label>
+      <label>ภาษาการ์ด<select id="lang"><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option><option value="th">ไทย</option></select></label>
+      <label>ชุดการ์ด<select id="set"></select></label>
+      <button class="primary">ค้นหา</button>
+    </form>
+    <p class="small">หาไม่เจอ? <button type="button" class="link" id="addManual">เพิ่มการ์ดเองพร้อมใส่ราคา</button></p>
+    <div id="results"></div>
+    <div class="row between"><h2>การ์ดของฉัน</h2><button type="button" id="refresh">อัปเดตราคา</button></div>
+    <div id="cardFilters" class="filters">
+      <label>แนวโน้ม<select id="fMove"><option value="">ทั้งหมด</option><option value="up">กำลังขึ้น</option><option value="down">กำลังลง</option><option value="flat">ทรงตัว</option></select></label>
+      <label>ประเภท<select id="fCat"></select></label>
+      <label>ความหายาก<select id="fRarity"></select></label>
+      <label>ชุดการ์ด<select id="fSet"></select></label>
+      <label>มาจากแพ็ค<select id="fRound"></select></label>
+      <label>เรียงตาม<select id="fSort"><option value="value">มูลค่ามากสุด</option><option value="up">ขึ้นมากสุด</option><option value="down">ลงมากสุด</option><option value="name">ชื่อ</option></select></label>
+    </div>
+    <p id="cardCount"></p>
+    <ul id="cards" class="plain grid"></ul>
+  </section>
+
+  <section id="p-packs" role="tabpanel" aria-labelledby="tab-packs" class="split" hidden>
+    <form id="buyForm" autocomplete="off">
+      <h2 class="wide">เพิ่มแพ็คที่ซื้อ</h2>
+      <label>ภาษา<select id="buyLang"><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option><option value="th">ไทย</option></select></label>
+      <label>ชุดการ์ด<select id="buySet"></select></label>
+      <label class="wide">ชื่อเรียก ไม่ใส่ก็ได้<input id="buyName" maxlength="200" placeholder="เช่น ซื้อที่ร้านหน้าโรงเรียน"></label>
+      <label>หมวดแพ็ค<select id="buyKind"></select></label>
+      <label>วันที่ซื้อ<input id="buyDate" type="date"></label>
+      <label>จำนวนแพ็ค<input id="buyPacks" type="number" inputmode="numeric" min="1" step="1" required></label>
+      <label>ราคาต่อแพ็ค<input id="buyPrice" type="number" inputmode="decimal" min="0" step="any" required></label>
+      <label>สกุลเงิน<select id="buyCurrency"><option>SEK</option><option>THB</option><option>EUR</option><option>USD</option></select></label>
+      <label>ค่าส่ง / อื่น ๆ<input id="buyExtra" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
+      <label>ยังไม่เปิดกี่แพ็ค<input id="buySealed" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
+      <label>ราคาแพ็คละตอนนี้<input id="buySealedPrice" type="number" inputmode="decimal" min="0" step="any" placeholder="ถ้ายังไม่เปิด"></label>
+      <p id="buyTotal" class="wide total"></p>
+      <div class="wide row"><button class="primary" id="buySave">เพิ่มแพ็ค</button><button type="button" id="buyCancel" hidden>ยกเลิก</button></div>
+    </form>
+    <div>
+      <h2>แพ็คของฉัน</h2>
+      <div class="filters">
+        <label>หมวดแพ็ค<select id="pKind"></select></label>
+        <label>เรียงตาม<select id="pSort"><option value="date">ซื้อล่าสุด</option><option value="profit">กำไรมากสุด</option><option value="up">มูลค่าขึ้นมากสุด</option></select></label>
+      </div>
+      <ul id="purchases" class="plain"></ul>
+    </div>
+  </section>
+
+  <section id="p-market" role="tabpanel" aria-labelledby="tab-market" hidden>
+    <h2>ชุดไหน ใบไหน ราคากำลังขึ้น</h2>
+    <form id="marketForm" class="search">
+      <label>ภาษาการ์ด<select id="mLang"><option value="en">อังกฤษ</option><option value="ja">ญี่ปุ่น</option><option value="th">ไทย</option></select></label>
+      <label>แพ็คชุดไหน<select id="mSet"></select></label>
+      <button class="primary" id="mGo">ดูราคาทั้งชุด</button>
+    </form>
+    <div id="mStatus" role="status"></div>
+    <div id="mBody" hidden>
+      <div class="filters">
+        <label>แนวโน้ม<select id="mMove"><option value="up">กำลังขึ้น</option><option value="down">กำลังลง</option><option value="">ทั้งหมด</option></select></label>
+        <label>ประเภท<select id="mCat"></select></label>
+        <label>ความหายาก<select id="mRarity"></select></label>
+        <label>ราคาขั้นต่ำ<select id="mMin"><option value="0">ทุกราคา</option><option value="1" selected>1 EUR ขึ้นไป</option><option value="5">5 EUR ขึ้นไป</option><option value="20">20 EUR ขึ้นไป</option></select></label>
+      </div>
+      <ul id="mCards" class="plain grid"></ul>
+    </div>
+    <div id="scans"></div>
+  </section>
+</main>
+
+<footer class="band">
+  <details>
+    <summary>อัตราแลกเปลี่ยน</summary>
+    <p id="rateInfo"></p>
+    <form id="rateForm" class="row">
+      <label>1 EUR = บาท<input id="rateTHB" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label>1 EUR = โครนา<input id="rateSEK" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label>1 EUR = ดอลลาร์<input id="rateUSD" type="number" inputmode="decimal" min="0" step="any"></label>
+      <button>ใช้อัตราที่ใส่เอง</button><button type="button" id="rateAuto">ดึงอัตราล่าสุด</button>
+    </form>
+  </details>
+  <div class="row"><button type="button" id="export">สำรองข้อมูล</button><button type="button" id="import">นำเข้าข้อมูลสำรอง</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
+  <p class="small">ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ราคาการ์ดมาจาก Cardmarket และ TCGplayer ผ่าน <a href="https://tcgdex.dev" target="_blank" rel="noopener">TCGdex</a> เป็นราคาตลาดของการ์ดสภาพดี ราคาขายจริงอาจต่ำกว่านี้เมื่อหักค่าธรรมเนียมและค่าส่ง แนวโน้มเทียบราคาตอนนี้กับราคาเฉลี่ยของ Cardmarket ไม่ใช่การทำนายราคา หน้านี้ไม่เกี่ยวข้องกับ The Pokémon Company</p>
+</footer>
+
+<dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="cardForm" novalidate></form></dialog>
+<div id="toast" role="status"></div>
+<script src="core.js"></script>
+<script src="api.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
