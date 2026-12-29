@@ -414,7 +414,7 @@
       /* Shown first, then played: iPhones do not start a video that is hidden, and play() would never finish. */
       view.stream = s; $('video').srcObject = s; showView(); say(''); $('video').play().catch(() => {});
       s.getVideoTracks()[0].addEventListener('ended', () => { if (view.stream === s) { stopCamera(); say(t('กล้องหยุดทำงาน กดเปิดกล้องอีกครั้ง')); } });
-      $('view').scrollIntoView({ block: 'start' }); Scan.start().catch(() => {});
+      $('view').scrollIntoView({ block: 'start' }); Scan.warm();
     } catch (e) {
       stopCamera();
       say(e && e.name === 'NotAllowedError' ? t('ยังไม่ได้รับอนุญาตให้ใช้กล้อง กดใช้แอปกล้องด้านล่าง หรืออนุญาตกล้องให้เว็บนี้ในการตั้งค่าเบราว์เซอร์') : t('เปิดกล้องในหน้าเว็บไม่ได้ กดใช้แอปกล้องด้านล่างแทน'));
@@ -428,7 +428,7 @@
     if (blocked) return say(t('โหมดถ่ายรูปใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง'));
     clearStill(); $('still').src = URL.createObjectURL(f);
     try { await $('still').decode(); } catch (e) { clearStill(); return say(t('เปิดรูปนี้ไม่ได้ ลองรูปอื่น')); }
-    view.still = $('still'); view.zoom = 1; view.x = view.y = 0; $('sZoom').value = 1; showView(); place(); scanSay(''); $('view').scrollIntoView({ block: 'start' }); Scan.start().catch(() => {});
+    view.still = $('still'); view.zoom = 1; view.x = view.y = 0; $('sZoom').value = 1; showView(); place(); scanSay(''); $('view').scrollIntoView({ block: 'start' }); Scan.warm();
   };
   /* Where the picture sits in the viewfinder, in CSS pixels. The camera fills the viewfinder; a chosen photo starts by filling the card guide. */
   function layout() {
@@ -449,12 +449,15 @@
   $('sShoot').onclick = async () => {
     if (view.busy) return;
     const l = layout(); if (!l.sw) return say(t('กล้องยังไม่พร้อม รอให้เห็นภาพแล้วกดอีกครั้ง'));
-    const c = document.createElement('canvas'); c.width = 1300; c.height = Math.round(1300 * 88 / 63);
-    const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high';
-    const f = c.width / l.gw; g.drawImage(l.src, (l.x - l.gx) * f, (l.y - l.gy) * f, l.sw * l.k * f, l.sh * l.k * f);
+    /* The frame and a margin around it, in photo pixels: the card need not be placed exactly. */
+    const gh = l.gh / l.k, gw = l.gw / l.k, gx = (l.gx - l.x) / l.k, gy = (l.gy - l.y) / l.k, f = Math.min(1, 1816 / gh);
+    const x0 = Math.max(0, gx - gw * 0.15), y0 = Math.max(0, gy - gh * 0.15), x1 = Math.min(l.sw, gx + gw * 1.15), y1 = Math.min(l.sh, gy + gh * 1.15);
+    if (x1 - x0 < gw * 0.4 || y1 - y0 < gh * 0.4) return say(t('เลื่อนรูปให้การ์ดอยู่ในกรอบก่อน'));
+    const c = document.createElement('canvas'); c.width = Math.round((x1 - x0) * f); c.height = Math.round((y1 - y0) * f);
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(l.src, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height);
     /* Hold the picture while it is read, so it is clear that it was taken. */
     if (!view.still) $('video').pause();
-    shot = c; await identify(null);
+    shot = { photo: c, box: { x: (gx + gw / 2 - x0) * f, y: (gy + gh / 2 - y0) * f, h: gh * f, turn: 0 } }; await identify(null);
     if (view.stream && !view.still) $('video').play().catch(() => {});
   };
   /* typed = the person's own correction; null = read it off the photo. */
@@ -462,29 +465,46 @@
     const lang = $('sLang').value, setId = $('sSet').value, no = ++view.no;
     view.busy = true; $('sShoot').disabled = true; round = $('sRound').value || null;
     try {
-      say(t('กำลังอ่านการ์ด ครั้งแรกใช้เวลาสักครู่เพราะต้องโหลดตัวอ่านข้อความ'));
+      let seen = null, info = typed || { numbers: [], name: '', bottom: '' }, noText = null;
+      if (!typed) {
+        say(t('กำลังเทียบภาพกับการ์ดทั้งหมด ครั้งแรกใช้เวลาสักครู่'));
+        const g = shot.box, list = await Scan.look(shot.photo, { x: g.x - g.h * 63 / 176, y: g.y - g.h / 2, h: g.h });
+        if (no !== view.no) return;
+        seen = C.settle(list || [], { lang, setId, numbers: [] });
+        shot.card = Scan.straight(shot.photo, seen.list.length ? seen.list[0].box : shot.box);
+        /* The same picture on several cards: the printed number tells them apart. */
+        if (seen.list.length && !seen.sure) {
+          say(t('มีหลายใบที่ภาพคล้ายกัน กำลังอ่านเลขบนการ์ด')); info = await Scan.read(shot.card).catch((e) => { noText = e; return info; });
+          seen = C.settle(list, { lang, setId, numbers: info.numbers });
+        }
+        if (no !== view.no) return;
+        if (seen.list.length) return showResult({ sure: seen.sure, list: seen.list.map((x) => ({ c: x, set: x.set, lang: x.lang })) }, info, lang);
+      }
+      say(t('ภาพไม่ตรงกับใบไหนชัดเจน กำลังอ่านตัวหนังสือบนการ์ด'));
       const sets = await (setLists[lang] = setLists[lang] || Api.sets(lang).catch((e) => { delete setLists[lang]; throw e; }));
-      let info = typed || { numbers: [], name: '', bottom: '' }, r = null, noText = null;
+      const card = shot.card; let r = null;
       /* With the set known, the picture alone usually settles it and no text needs reading. */
-      if (!typed && setId) { say(t('กำลังเทียบภาพกับการ์ดทั้งชุด')); r = await Scan.find(lang, info, shot, sets, setId); }
+      if (!typed && setId) { say(t('กำลังเทียบภาพกับการ์ดทั้งชุด')); r = await Scan.find(lang, info, card, sets, setId); }
       if (!r || !r.sure) {
-        if (!typed) { say(t('กำลังอ่านเลขและชื่อบนการ์ด')); info = await Scan.read(shot).catch((e) => { noText = e; return info; }); }
-        r = await Scan.find(lang, info, shot, sets, setId);
-        if (!r.sure && setId) { const wide = await Scan.find(lang, info, shot, sets, ''); if (wide.sure || !r.list.length) r = wide; }
+        if (!typed) { say(t('กำลังอ่านเลขและชื่อบนการ์ด')); info = await Scan.read(card).catch((e) => { noText = e; return info; }); }
+        r = await Scan.find(lang, info, card, sets, setId);
+        if (!r.sure && setId) { const wide = await Scan.find(lang, info, card, sets, ''); if (wide.sure || !r.list.length) r = wide; }
       }
       if (no !== view.no) return;
-      showMatches(r, info, lang);
+      showResult(r, info, lang);
       if (noText && !r.sure) say(t('โหลดตัวอ่านข้อความไม่ได้ เลือกชุดการ์ดก่อนถ่าย หรือพิมพ์ชื่อหรือเลขด้านล่าง'));
-      $('sResult').scrollIntoView({ block: 'start' });
-      if (r.sure) openFound({ dataset: { lang, found: r.list[0].c.id } });
     } catch (e) { if (no === view.no) say(NET); }
     finally { view.busy = false; $('sShoot').disabled = false; }
+  }
+  function showResult(r, info, lang) {
+    showMatches(r, info, lang); $('sResult').scrollIntoView({ block: 'start' });
+    if (r.sure) openFound({ dataset: { lang: r.list[0].lang || lang, found: r.list[0].c.id } });
   }
   function showMatches(r, info, lang) {
     const n = info.numbers[0], best = r.list[0];
     scanSay(`<h3>${!r.list.length ? t('ยังหาการ์ดใบนี้ไม่เจอ') : r.sure ? t('น่าจะเป็นใบแรก แตะใบอื่นได้ถ้าไม่ใช่') : t('ไม่แน่ใจ แตะใบที่ตรงกับการ์ดของคุณ')}</h3>
       ${r.list.length ? '' : `<p>${t('ลองวางการ์ดให้เต็มกรอบ เลี่ยงแสงสะท้อน หรือเลือกชุดการ์ดด้านบน แล้วถ่ายใหม่')}</p>`}
-      <ul class="plain grid">${r.list.map((x) => `<li><button type="button" class="tile${x === best && r.sure ? ' best' : ''}" data-found="${esc(x.c.id)}" data-lang="${esc(lang)}">${picture(x.c)}<span class="n">${esc(x.c.name)}</span><span class="s">${esc([x.set && x.set.name, x.c.localId].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>
+      <ul class="plain grid">${r.list.map((x) => `<li><button type="button" class="tile${x === best && r.sure ? ' best' : ''}" data-found="${esc(x.c.id)}" data-lang="${esc(x.lang || lang)}">${picture(x.c)}<span class="n">${esc(x.c.name)}</span><span class="s">${esc([x.set && x.set.name, x.c.localId, x.lang && x.lang !== 'en' && LANGNAME[x.lang]].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>
       <form id="fixForm" class="row"><label>${t('ชื่อบนการ์ด')}<input id="fixName" value="${esc(best && r.sure ? best.c.name : '')}"></label>
       <label>${t('เลขบนการ์ด เช่น 199/165')}<input id="fixNumber" value="${esc(n ? n.number + '/' + n.total : '')}"></label><button>${t('หาใหม่ด้วยข้อมูลนี้')}</button></form>`);
   }

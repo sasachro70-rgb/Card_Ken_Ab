@@ -145,3 +145,22 @@ test('the same printing from the same pack is one row', () => {
   assert.strictEqual(C.sameCopy([a], { ...a, choice: 'cardmarket|holo' }), null);
   assert.strictEqual(C.sameCopy([{ ...a, sold: { amount: 1 } }], a), null);
 });
+test('settle: a clear picture is enough; reprints need the number, the set or the language; a vague likeness is never sure', () => {
+  const c = (id, look, lang = 'en') => ({ id, look, lang, localId: id.split('-')[1], set: { id: id.split('-')[0] } });
+  const go = (list, o) => { const r = C.settle(list, Object.assign({ lang: 'en', setId: '', numbers: [] }, o)); return [r.sure, r.list[0] && r.list[0].id]; };
+  assert.deepStrictEqual(go([c('30th-065', 0.94), c('hgss4-10', 0.67)]), [true, '30th-065']);
+  const twins = [c('base4-4', 0.95), c('base1-5', 0.94), c('x-9', 0.6)];
+  assert.deepStrictEqual(go(twins), [false, 'base4-4']);
+  assert.deepStrictEqual(go(twins, { numbers: [{ number: '005', total: '102' }] }), [true, 'base1-5']);
+  assert.deepStrictEqual(go(twins, { setId: 'base1' }), [true, 'base1-5']);
+  assert.deepStrictEqual(go([c('a-1', 0.95), c('b-1', 0.91, 'ja')]), [true, 'a-1']);
+  assert.deepStrictEqual(go([c('a-1', 0.78), c('b-2', 0.7)]), [false, 'a-1']);
+  assert.deepStrictEqual(go([c('a-1', 0.7)]), [false, undefined]);
+  assert.deepStrictEqual(go([]), [false, undefined]);
+});
+test('the picture list and its names have the same length', () => {
+  const fs = require('fs'), p = require('path'), make = require('./look.js'), b = fs.readFileSync(p.join(__dirname, 'look/cards.bin'));
+  const cards = make.unpack(JSON.parse(fs.readFileSync(p.join(__dirname, 'look/cards.json'), 'utf8')));
+  assert.strictEqual(new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + 4))[0], cards.length);
+  assert.ok(cards.some((c) => c.id === '30th-065' && c.name === 'Mew'));
+});

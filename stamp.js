@@ -5,7 +5,8 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const at = (f) => path.join(__dirname, f);
 const LINK = /(src|href)="((?:\w+)\.(?:js|css))(?:\?v=\w+)?"/g;
 function stamped(html) {
-  const files = [...html.matchAll(LINK)].map((m) => m[2]), hash = crypto.createHash('sha256');
+  /* look.js is loaded by scan.js, with scan.js's own version. */
+  const files = [...html.matchAll(LINK)].map((m) => m[2]).concat('look.js'), hash = crypto.createHash('sha256');
   for (const f of files) hash.update(fs.readFileSync(at(f)));
   const v = hash.digest('hex').slice(0, 10);
   return html.replace(LINK, (m, a, f) => `${a}="${f}?v=${v}"`);

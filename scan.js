@@ -140,5 +140,39 @@
     return result();
   }
 
-  window.CardsScan = { start, read, find, W, H };
+  /* ---------- by picture alone (look.js) ---------- */
+  const mine = document.currentScript ? document.currentScript.src : 'scan.js';
+  let eye = null, turn = 0; const waiting = new Map();
+  function looker() {
+    if (!eye) {
+      eye = new Worker(mine.replace('scan.js', 'look.js'));
+      const drop = () => { for (const w of waiting.values()) w(null); waiting.clear(); if (eye) eye.terminate(); eye = null; };
+      eye.onmessage = (e) => { const w = waiting.get(e.data.no); waiting.delete(e.data.no); if (w) w(e.data.error ? null : e.data.list); };
+      eye.onerror = drop;
+      eye.postMessage({});
+    }
+    return eye;
+  }
+  /* Loads the list of pictures (about 2 MB the first time) before it is needed. */
+  function warm() { try { looker(); } catch (e) { eye = null; } }
+  /* `photo` is a canvas, `guide` the card frame in it: { x, y, h }. Gives the best cards, or null when it could not run. */
+  function look(photo, guide) {
+    let c = photo, k = 1;
+    /* Halved step by step: one big jump would leave only every few pixels. */
+    while (guide.h * k > 640) { const n = canvas(Math.round(c.width / 2), Math.round(c.height / 2)); n.getContext('2d').drawImage(c, 0, 0, n.width, n.height); c = n; k /= 2; }
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height), no = ++turn;
+    return new Promise((ok) => {
+      const t = setTimeout(() => { waiting.delete(no); ok(null); }, 45000);
+      waiting.set(no, (list) => { clearTimeout(t); ok(list && list.map((x) => { x.box = { x: x.box.x / k, y: x.box.y / k, h: x.box.h / k, turn: x.box.turn }; return x; })); });
+      try { looker().postMessage({ no, photo: { data: d.data, w: c.width, h: c.height }, guide: { x: guide.x * k, y: guide.y * k, h: guide.h * k } }, [d.data.buffer]); } catch (e) { waiting.get(no)(null); waiting.delete(no); }
+    });
+  }
+  /* The card cut out and turned upright. */
+  function straight(photo, box) {
+    const c = canvas(1300, Math.round(1300 * 88 / 63)), g = c.getContext('2d'), k = c.height / box.h;
+    g.fillStyle = '#777'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high';
+    g.translate(c.width / 2, c.height / 2); g.scale(k, k); g.rotate(-box.turn); g.translate(-box.x, -box.y); g.drawImage(photo, 0, 0); return c;
+  }
+
+  window.CardsScan = { start, read, find, warm, look, straight, W, H };
 })();

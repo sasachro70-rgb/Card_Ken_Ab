@@ -266,6 +266,23 @@
     return s;
   }
 
-  return { readNumbers, setsOfSize, nameScore, sameCopy, binder, normNumber, KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
+  /* What the picture comparison is worth. `list`: cards with `look` (0–1), best first.
+     Cards that look almost the same (reprints, other languages) are told apart by the chosen set and the printed number. */
+  const LOOK = { min: 0.74, near: 0.06 };
+  function settle(list, { lang, setId, numbers }) {
+    const top = list[0]; if (!top || top.look < LOOK.min) return { list: [], sure: false };
+    let near = list.filter((x) => top.look - x.look < LOOK.near);
+    const only = (fits) => { const a = near.filter(fits); if (a.length) near = a; };
+    const read = numbers.map((n) => normNumber(n.number));
+    if (near.length > 1 && read.length) only((x) => read.includes(normNumber(x.localId)));
+    if (near.length > 1 && setId) only((x) => x.set.id === setId);
+    /* The chosen language decides only between equally good pictures. */
+    if (near.length > 1 && near[0].lang === lang) only((x) => x.lang === lang || near[0].look - x.look < 0.02);
+    const rest = list.filter((x) => !near.includes(x) && top.look - x.look < 0.15);
+    /* A card that is not in the list at all still resembles something: a middling likeness must stand well clear of the rest. */
+    const next = Math.max(0, ...rest.map((x) => x.look));
+    return { list: near.concat(rest).slice(0, 12), sure: near.length === 1 && (top.look >= 0.87 || (top.look >= 0.8 && top.look - next > 0.1)) };
+  }
+  return { settle, readNumbers, setsOfSize, nameScore, sameCopy, binder, normNumber, KINDS, CATEGORIES, movement, direction, groupMovement, CURRENCIES, LANGS, SOURCES, priceOptions, keyOf, defaultChoice, applyPrices, convert, unitPrice, purchaseCost, summarize,
     parseQuery, isPocketId, filterCards, safeImage, emptyState, normalize };
 });

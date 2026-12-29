@@ -12,7 +12,8 @@ Static web app in Thai: packs bought, cards pulled, live market value, profit or
 - `index.html`, `style.css` – page and look (light and dark)
 - `core.js` – all calculations and the saved data's shape; no DOM, tested by `core.test.js`
 - `api.js` – TCGdex (cards, sets, prices) and exchange rates (Frankfurter, then open.er-api.com)
-- `scan.js` – photo mode: reads number and name (Tesseract in `vendor/`), compares the picture with TCGdex card images
+- `scan.js` – photo mode: asks `look.js` first, then reads number and name (Tesseract in `vendor/`)
+- `look.js`, `look/` – recognises a card by its picture alone, in a Web Worker; `look/build.py` remakes the list of known cards (run it when new sets are out)
 - `i18n.js` – Swedish translations keyed by the Thai text; `keys.js` lists every text for `i18n.test.js`
 - `ui.js` – the page: tabs การ์ด, แพ็ค, ถ่ายรูป, ราคากำลังขึ้น
 - `profiles.js` – several people on one device, fully separate data; the first profile uses the original storage keys
@@ -34,7 +35,7 @@ If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub
 - TCGdex has no sealed pack prices, so the user types those.
 - Page text is written in Thai inside `t('…')` or T`…`; add the Swedish line to `i18n.js` too, or `npm test` fails.
 - Google Drive: scope `drive.file` only; one JSON file per profile; tokens last about an hour, so the person presses the button again. Never put a client secret in the repository. Price refreshes are not edits (`sync.js` skips them), and a failed or unreadable download must never overwrite either side. Profile names travel in the file name (`settleName` in `profiles.js`); `compare()` in `ui.js` offers profiles that exist only here or only in Drive, and never adds or merges one without the person ticking it.
-- Photo mode: the photo never leaves the device. A card opens by itself only when the match is clear (picture likeness over 0.8 and well ahead of the next); otherwise the person picks. Some TCGdex cards, such as trainer galleries, have no picture and need the number typed. It needs http(s), not file://.
+- Photo mode: the photo never leaves the device. A card opens by itself only when the match is clear (`settle()` in `core.js`); otherwise the person picks. Cards newer than the last `look/build.py` run, and cards without a TCGdex picture, are found only by their printed text. Some TCGdex cards, such as trainer galleries, have no picture and need the number typed. It needs http(s), not file://.
 - User data is in localStorage under `Card_Ken_Ab.v1` for the first profile and `Card_Ken_Ab.v1.<id>` for the others. Everything loaded passes `normalize()`: add each new field there or it is lost on reload.
 - Escape every value from the network or storage with `esc()`.
 

@@ -93,7 +93,6 @@
     'ถ่ายรูป': 'Ta bild',
     'โหมดถ่ายรูปใช้ได้เมื่อเปิดแอปจากลิงก์เว็บ ไม่ใช่จากไฟล์ในเครื่อง': 'Fotoläget fungerar när appen öppnas via webblänken, inte från en fil på datorn',
     'เปิดรูปนี้ไม่ได้ ลองรูปอื่น': 'Bilden kunde inte öppnas. Prova en annan.',
-    'กำลังอ่านการ์ด ครั้งแรกใช้เวลาสักครู่เพราะต้องโหลดตัวอ่านข้อความ': 'Läser kortet. Första gången tar det en stund eftersom textläsaren laddas ner.',
     'กำลังเทียบภาพกับการ์ดทั้งชุด': 'Jämför bilden med alla kort i setet',
     'กำลังอ่านเลขและชื่อบนการ์ด': 'Läser kortets nummer och namn',
     'ยังหาการ์ดใบนี้ไม่เจอ': 'Kortet hittades inte',
@@ -266,6 +265,10 @@
     'ไม่ใช่ตอนนี้': 'Inte nu',
     'จัดโปรไฟล์ให้ตรงกันแล้ว {0} โปรไฟล์': '{0} profiler är nu lika',
     'ให้ตรงกับ Google Drive': 'Jämför med Google Drive',
+    'กำลังเทียบภาพกับการ์ดทั้งหมด ครั้งแรกใช้เวลาสักครู่': 'Jämför bilden med alla kort. Första gången tar det en stund.',
+    'มีหลายใบที่ภาพคล้ายกัน กำลังอ่านเลขบนการ์ด': 'Flera kort har nästan samma bild. Läser numret på kortet.',
+    'ภาพไม่ตรงกับใบไหนชัดเจน กำลังอ่านตัวหนังสือบนการ์ด': 'Bilden passar inget kort tydligt. Läser texten på kortet.',
+    'เลื่อนรูปให้การ์ดอยู่ในกรอบก่อน': 'Flytta bilden så att kortet är i ramen först.',
   };
   const KEY = root && root.CardsProfiles ? root.CardsProfiles.uiKey(root.CardsProfiles.id) : 'Card_Ken_Ab.ui';
   let lang = 'th';
