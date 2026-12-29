@@ -21,7 +21,7 @@
 1. เปิด https://console.cloud.google.com/ แล้วสร้างโปรเจกต์ชื่อ Card_Ken_Ab
 2. *APIs & Services → Library* → Google Drive API → Enable
 3. *Google Auth Platform* → Get started: ใส่ชื่อแอปและอีเมล เลือก External
-4. *Audience* → Publish app (ใช้สิทธิ์ `drive.file` อย่างเดียว)
+4. *Audience → Test users → Add users*: ใส่ Gmail ของทุกคนที่จะเชื่อม Drive (หรือกรอก Branding ให้ครบแล้วกด Publish app เพื่อเปิดให้ทุกคน)
 5. *Clients → Create client* → Web application แล้วใส่ Authorized JavaScript origins เป็น `https://sasachro70-rgb.github.io`
 6. ใส่ Client ID ใน `config.js` แล้วรัน `npm run stamp` ห้ามใส่ Client secret ลงใน repo นี้ เพราะแอปไม่ได้ใช้
 
