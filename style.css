@@ -23,7 +23,7 @@ p{margin:0}.small{font-size:14px;color:var(--soft)}.plain{list-style:none;margin
 .warn{grid-column:1/-1;border-top:1px solid #ffffff59;padding-top:12px}
 
 .who{margin-inline-end:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:end}.who button{border-color:#fff;color:#fff}.who button:hover{background:#ffffff26}.who select{max-width:200px}
-#drvBody{padding:20px;display:grid;gap:14px}#drvBody li{margin-bottom:10px}#drvBody li button{width:100%;text-align:start}#drvBody li .small{display:block}
+#drvBody{padding:20px;display:grid;gap:14px}#drvBody li{margin-bottom:10px}#drvBody li button{width:100%;text-align:start}#drvBody li .small{display:block}.tick{display:flex;gap:12px;align-items:center;min-height:44px}.tick input{width:22px;height:22px;flex:none;min-height:0}
 #whoBody{padding:20px;display:grid;gap:14px}#whoBody li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line)}#whoBody li .small{grid-column:1/-1}#whoBody .del{color:var(--down)}#whoAdd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 .tools{display:flex;flex-wrap:wrap;gap:8px 20px}
 .tabs{display:flex;background:light-dark(#17327f,#121f52);padding:0 max(calc((100vw - 1240px)/2),5vw,16px);position:sticky;top:0;z-index:3}

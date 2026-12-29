@@ -244,9 +244,7 @@
     'ยังไม่ได้ตั้งค่า Google Drive ของแอปนี้ ต้องใส่ Client ID ก่อน': 'Google Drive är inte inställt för appen ännu. Ett Client ID behövs först.',
     'สร้างไฟล์ {0} ใน Google Drive แล้ว': 'Filen {0} är skapad i Google Drive',
     'ใช้ข้อมูลไหนกับโปรไฟล์นี้': 'Vilka uppgifter ska profilen använda',
-    'โปรไฟล์ที่เปิดอยู่คือ {0} ถ้าเลือกไฟล์ที่มีอยู่ แพ็คและการ์ดในเครื่องนี้จะรวมเข้ากับไฟล์นั้น': 'Öppen profil: {0}. Om du väljer en fil som finns läggs paketen och korten på den här enheten ihop med den.',
     'แก้ไขล่าสุด {0}': 'Senast ändrad {0}',
-    'สร้างไฟล์ใหม่แยกต่างหาก': 'Skapa en egen ny fil',
     'เลิกเชื่อมแล้ว ข้อมูลยังอยู่ทั้งในเครื่องและใน Google Drive': 'Frånkopplad. Allt finns kvar både på enheten och i Google Drive.',
     'ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้ และใน Google Drive ของคุณถ้าเชื่อมไว้ ราคาการ์ดมาจาก Cardmarket และ TCGplayer ผ่าน': 'Uppgifterna sparas i den här webbläsaren, och i din Google Drive om du har anslutit den. Kortpriserna kommer från Cardmarket och TCGplayer via',
     'เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้ กดใช้แอปกล้องด้านล่าง หรือเปิดลิงก์ใน Safari หรือ Chrome': 'Den här webbläsaren kan inte öppna kameran på sidan. Tryck på Använd kameraappen nedan, eller öppna länken i Safari eller Chrome.',
@@ -257,6 +255,17 @@
     'กล้องยังไม่พร้อม รอให้เห็นภาพแล้วกดอีกครั้ง': 'Kameran är inte klar. Vänta tills bilden syns och tryck igen.',
     'โหลดตัวอ่านข้อความไม่ได้ เลือกชุดการ์ดก่อนถ่าย หรือพิมพ์ชื่อหรือเลขด้านล่าง': 'Textläsaren kunde inte laddas. Välj set innan du tar bilden, eller skriv namn eller nummer nedan.',
     'ใช้แอปกล้อง': 'Använd kameraappen',
+    'โปรไฟล์ที่เปิดอยู่คือ {0} ถ้าเลือกโปรไฟล์จาก Drive แพ็คและการ์ดของโปรไฟล์นี้จะรวมเข้าด้วยกัน และใช้ชื่อจาก Drive': 'Öppen profil: {0}. Om du väljer en profil från Drive läggs paketen och korten ihop, och namnet från Drive används.',
+    'ไม่ใช่สักอัน เก็บแยกเป็นไฟล์ใหม่': 'Ingen av dem, skapa en egen fil',
+    'โปรไฟล์ในเครื่องนี้กับ Google Drive ตรงกันแล้ว': 'Profilerna här och i Google Drive stämmer redan överens',
+    'ให้โปรไฟล์ตรงกันทุกเครื่อง': 'Samma profiler på alla enheter',
+    'มีใน Google Drive แต่ยังไม่อยู่ในเครื่องนี้': 'Finns i Google Drive men inte på den här enheten',
+    'รวมกับโปรไฟล์ชื่อเดียวกันในเครื่องนี้': 'Läggs ihop med profilen med samma namn här',
+    'มีในเครื่องนี้แต่ยังไม่อยู่ใน Google Drive': 'Finns på den här enheten men inte i Google Drive',
+    'ทำให้ตรงกัน': 'Gör lika',
+    'ไม่ใช่ตอนนี้': 'Inte nu',
+    'จัดโปรไฟล์ให้ตรงกันแล้ว {0} โปรไฟล์': '{0} profiler är nu lika',
+    'ให้ตรงกับ Google Drive': 'Jämför med Google Drive',
   };
   const KEY = root && root.CardsProfiles ? root.CardsProfiles.uiKey(root.CardsProfiles.id) : 'Card_Ken_Ab.ui';
   let lang = 'th';

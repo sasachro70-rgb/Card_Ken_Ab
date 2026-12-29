@@ -31,3 +31,12 @@ test('index.html carries the version of the current files (npm run stamp)', () =
   const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
   assert.strictEqual(html, require('./stamp.js')(html));
 });
+test('profile names follow the Drive file, and an automatic name never replaces a chosen one', () => {
+  const p = make(store()), f = p.fileName, linked = (n) => ({ name: f(n), who: n });
+  assert.deepStrictEqual(p.settleName('', f('Ken'), { name: f('Ken') }), { take: 'Ken' });
+  assert.deepStrictEqual(p.settleName('Ken', f('โปรไฟล์ 1'), { name: f('โปรไฟล์ 1') }), { give: 'Ken' });
+  assert.deepStrictEqual(p.settleName('Alex', f('Ken'), linked('Ken')), { give: 'Alex' });
+  assert.deepStrictEqual(p.settleName('Ken', f('Alex'), linked('Ken')), { take: 'Alex' });
+  assert.deepStrictEqual(p.settleName('Ken', f('Ken'), linked('Ken')), {});
+  assert.deepStrictEqual(p.settleName('', f('Profil 1'), { name: f('Profil 1'), who: '' }), {});
+});

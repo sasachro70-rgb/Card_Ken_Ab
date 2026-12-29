@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const Who = window.CardsProfiles, clientId = window.CardsConfig.googleClientId;
-  const LINK = Who.driveKey(Who.id), TOKEN = 'Card_Ken_Ab.token.' + Who.id;
+  const tokenKey = (id) => 'Card_Ken_Ab.token.' + id, TOKEN = tokenKey(Who.id);
   const FILES = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
   const FIELDS = 'id,name,headRevisionId,modifiedTime,trashed';
   const possible = location.protocol !== 'file:';
@@ -11,9 +11,11 @@
 
   if (clientId && possible) { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; document.head.append(s); }
 
-  function token() {
-    try { const t = JSON.parse(sessionStorage.getItem(TOKEN)); return t && t.until > Date.now() ? t.value : null; } catch (e) { return null; }
+  function token(id = Who.id) {
+    try { const t = JSON.parse(sessionStorage.getItem(tokenKey(id))); return t && t.until > Date.now() ? t.value : null; } catch (e) { return null; }
   }
+  /* Another profile on this device goes on with the same Google sign-in. */
+  const lend = (id) => sessionStorage.setItem(tokenKey(id), sessionStorage.getItem(TOKEN));
   const forget = () => sessionStorage.removeItem(TOKEN);
   /* Opens Google's window, so it must run directly in a click. */
   function signIn() {
@@ -41,13 +43,14 @@
   const meta = async (id) => { const m = await call(`${FILES}/${encodeURIComponent(id)}?fields=${FIELDS}`); if (m.trashed) throw fail('missing'); return m; };
   const download = (id) => call(`${FILES}/${encodeURIComponent(id)}?alt=media`);
   const update = (id, data) => call(`${UPLOAD}/${encodeURIComponent(id)}?uploadType=media&fields=${FIELDS}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const rename = (id, name) => call(`${FILES}/${encodeURIComponent(id)}?fields=${FIELDS}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
   function create(name, data) {
     const cut = 'cards' + Math.random().toString(36).slice(2), part = (o) => `--${cut}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(o)}\r\n`;
     return call(`${UPLOAD}?uploadType=multipart&fields=${FIELDS}`, { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + cut },
       body: part({ name, mimeType: 'application/json', appProperties: { app: 'Card_Ken_Ab' } }) + part(data) + `--${cut}--` });
   }
-  /* { fileId, name, rev, marks, at }: which file this profile uses and what it looked like at the last sync. */
-  const link = () => { try { const l = JSON.parse(Who.get(LINK)); return l && l.fileId ? l : null; } catch (e) { return null; } };
-  const setLink = (l) => { if (l) localStorage.setItem(LINK, JSON.stringify(l)); else localStorage.removeItem(LINK); };
-  window.CardsDrive = { ready: !!clientId, possible, token, signIn, forget, list, meta, download, update, create, link, setLink };
+  /* { fileId, name, who, rev, marks, at }: which file a profile uses and what file and profile name looked like at the last sync. */
+  const link = (id = Who.id) => { try { const l = JSON.parse(Who.get(Who.driveKey(id))); return l && l.fileId ? l : null; } catch (e) { return null; } };
+  const setLink = (l, id = Who.id) => { if (l) localStorage.setItem(Who.driveKey(id), JSON.stringify(l)); else localStorage.removeItem(Who.driveKey(id)); };
+  window.CardsDrive = { ready: !!clientId, possible, token, lend, signIn, forget, rename, list, meta, download, update, create, link, setLink };
 })();

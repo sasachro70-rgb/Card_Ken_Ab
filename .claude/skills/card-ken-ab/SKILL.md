@@ -33,7 +33,7 @@ If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub
 - TCG Pocket cards are filtered out: they do not come from real packs.
 - TCGdex has no sealed pack prices, so the user types those.
 - Page text is written in Thai inside `t('…')` or T`…`; add the Swedish line to `i18n.js` too, or `npm test` fails.
-- Google Drive: scope `drive.file` only; one JSON file per profile; tokens last about an hour, so the person presses the button again. Never put a client secret in the repository. Price refreshes are not edits (`sync.js` skips them), and a failed or unreadable download must never overwrite either side.
+- Google Drive: scope `drive.file` only; one JSON file per profile; tokens last about an hour, so the person presses the button again. Never put a client secret in the repository. Price refreshes are not edits (`sync.js` skips them), and a failed or unreadable download must never overwrite either side. Profile names travel in the file name (`settleName` in `profiles.js`); `compare()` in `ui.js` offers profiles that exist only here or only in Drive, and never adds or merges one without the person ticking it.
 - Photo mode: the photo never leaves the device. A card opens by itself only when the match is clear (picture likeness over 0.8 and well ahead of the next); otherwise the person picks. Some TCGdex cards, such as trainer galleries, have no picture and need the number typed. It needs http(s), not file://.
 - User data is in localStorage under `Card_Ken_Ab.v1` for the first profile and `Card_Ken_Ab.v1.<id>` for the others. Everything loaded passes `normalize()`: add each new field there or it is lost on reload.
 - Escape every value from the network or storage with `esc()`.

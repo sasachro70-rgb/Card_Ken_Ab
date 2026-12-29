@@ -594,8 +594,11 @@
     }
     const mine = Sync.marks(state);
     if (!Sync.same(mine, theirs)) head = await Drive.update(l.fileId, state);
+    const n = Who.settleName(givenName(Who.id), head.name, l);
+    if (n.give) head.name = (await Drive.rename(l.fileId, Who.fileName(n.give))).name;
     if (gone) return;
-    Drive.setLink({ fileId: l.fileId, name: head.name, rev: head.headRevisionId, marks: mine, at: Date.now() });
+    if (n.take) { Who.rename(Who.id, n.take); fillWho(); }
+    Drive.setLink({ fileId: l.fileId, name: head.name, who: givenName(Who.id), rev: head.headRevisionId, marks: mine, at: Date.now() });
     if (clashes) toast(T`ซิงก์แล้ว มี ${clashes} รายการที่แก้ทั้งสองเครื่อง ใช้ของเครื่องนี้`); else if (tell) toast(t('ซิงก์กับ Google Drive แล้ว'));
   }
   $('gd').onclick = async () => {
@@ -603,28 +606,81 @@
     if (!Drive.ready) return toast(t('ยังไม่ได้ตั้งค่า Google Drive ของแอปนี้ ต้องใส่ Client ID ก่อน'));
     try {
       if (!Drive.token()) await Drive.signIn();
-      if (Drive.link()) return sync(true);
-      const files = await Drive.list();
+      if (Drive.link()) { await sync(true); return trouble ? 0 : compare(false); }
+      const files = missing(await Drive.list());
       if (files.length) chooseFile(files); else await newFile();
     } catch (e) { sayWhy(e); showDrive(); }
   };
   async function newFile() {
-    const sent = Sync.marks(state), f = await Drive.create('Card_Ken_Ab - ' + whoName(Who.id) + '.json', state);
-    Drive.setLink({ fileId: f.id, name: f.name, rev: f.headRevisionId, marks: sent, at: Date.now() });
-    trouble = false; showDrive(); toast(T`สร้างไฟล์ ${f.name} ใน Google Drive แล้ว`); syncSoon();
+    const sent = Sync.marks(state), f = await Drive.create(Who.fileName(whoName(Who.id)), state);
+    Drive.setLink({ fileId: f.id, name: f.name, who: givenName(Who.id), rev: f.headRevisionId, marks: sent, at: Date.now() });
+    trouble = false; showDrive(); toast(T`สร้างไฟล์ ${f.name} ใน Google Drive แล้ว`); syncSoon(); await compare(false);
   }
   function chooseFile(files) {
-    $('drvBody').innerHTML = `<h2 id="drvTitle">${t('ใช้ข้อมูลไหนกับโปรไฟล์นี้')}</h2><p>${T`โปรไฟล์ที่เปิดอยู่คือ ${esc(whoName(Who.id))} ถ้าเลือกไฟล์ที่มีอยู่ แพ็คและการ์ดในเครื่องนี้จะรวมเข้ากับไฟล์นั้น`}</p>
-      <ul class="plain">${files.map((f) => `<li><button type="button" data-file="${esc(f.id)}" data-name="${esc(f.name)}">${esc(f.name)}<span class="small">${T`แก้ไขล่าสุด ${when(f.modifiedTime)}`}</span></button></li>`).join('')}</ul>
-      <div class="row"><button type="button" class="primary" data-file="">${t('สร้างไฟล์ใหม่แยกต่างหาก')}</button><button type="button" data-close>${t('ยกเลิก')}</button></div>`;
+    $('drvBody').innerHTML = `<h2 id="drvTitle">${t('ใช้ข้อมูลไหนกับโปรไฟล์นี้')}</h2><p>${T`โปรไฟล์ที่เปิดอยู่คือ ${esc(whoName(Who.id))} ถ้าเลือกโปรไฟล์จาก Drive แพ็คและการ์ดของโปรไฟล์นี้จะรวมเข้าด้วยกัน และใช้ชื่อจาก Drive`}</p>
+      <ul class="plain">${files.map((f) => `<li><button type="button" data-file="${esc(f.id)}" data-name="${esc(f.name)}">${esc(Who.nameIn(f.name) || f.name)}<span class="small">${T`แก้ไขล่าสุด ${when(f.modifiedTime)}`}</span></button></li>`).join('')}</ul>
+      <div class="row"><button type="button" class="primary" data-file="">${t('ไม่ใช่สักอัน เก็บแยกเป็นไฟล์ใหม่')}</button><button type="button" data-close>${t('ยกเลิก')}</button></div>`;
     $('drv').showModal();
   }
   $('drvBody').onclick = async (e) => {
-    const b = e.target.closest('button'); if (!b) return; $('drv').close();
-    if (b.dataset.file === undefined) return;
-    if (b.dataset.file) { Drive.setLink({ fileId: b.dataset.file, name: b.dataset.name, rev: null, marks: {}, at: Date.now() }); return sync(true); }
-    try { await newFile(); } catch (err) { sayWhy(err); showDrive(); }
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.match !== undefined) return bringAll(b);
+    $('drv').close(); if (b.dataset.file === undefined) return;
+    if (b.dataset.file) { Drive.setLink({ fileId: b.dataset.file, name: b.dataset.name, rev: null, marks: {}, at: Date.now() }); await sync(true); if (trouble) return; }
+    try { if (b.dataset.file) await compare(false); else await newFile(); } catch (err) { sayWhy(err); showDrive(); }
   };
+
+  /* The same profiles on every device. Files in Drive that no profile here uses, and profiles here that have no file. */
+  const ASKED = 'Card_Ken_Ab.asked';
+  const givenName = (id) => (Who.read().list.find((p) => p.id === id) || { name: '' }).name;
+  const missing = (files) => { const used = new Set(Who.read().list.map((p) => (Drive.link(p.id) || {}).fileId)); return files.filter((f) => !used.has(f.id)); };
+  /* Opens by itself only for something new, so a "no" is not asked again; the profile window can always open it. */
+  async function compare(always) {
+    const files = await Drive.list(), down = missing(files), up = Who.read().list.filter((p) => !Drive.link(p.id));
+    let asked = []; try { asked = JSON.parse(Who.get(ASKED)) || []; } catch (e) { /* none */ }
+    const news = down.map((f) => f.id).concat(up.map((p) => p.id)).filter((x) => !asked.includes(x));
+    localStorage.setItem(ASKED, JSON.stringify([...new Set(asked.concat(files.map((f) => f.id), Who.read().list.map((p) => p.id)))]));
+    if (!news.length && !always) return;
+    if (!down.length && !up.length) return toast(t('โปรไฟล์ในเครื่องนี้กับ Google Drive ตรงกันแล้ว'));
+    const twin = (f) => up.find((p) => whoName(p.id).toLowerCase() === Who.nameIn(f.name).toLowerCase());
+    const box = (attr, name, small) => `<li><label class="tick"><input type="checkbox" checked ${attr}><span>${esc(name)}<span class="small">${small}</span></span></label></li>`;
+    const alone = up.filter((p) => !down.some((f) => twin(f) === p));
+    $('drvBody').innerHTML = `<h2 id="drvTitle">${t('ให้โปรไฟล์ตรงกันทุกเครื่อง')}</h2>
+      ${down.length ? `<h3>${t('มีใน Google Drive แต่ยังไม่อยู่ในเครื่องนี้')}</h3><ul class="plain">${down.map((f) => { const p = twin(f); return box(`data-down="${esc(f.id)}" data-name="${esc(f.name)}" data-rev="${esc(f.headRevisionId)}" data-twin="${p ? esc(p.id) : ''}"`, Who.nameIn(f.name) || f.name, p ? t('รวมกับโปรไฟล์ชื่อเดียวกันในเครื่องนี้') : T`แก้ไขล่าสุด ${when(f.modifiedTime)}`); }).join('')}</ul>` : ''}
+      ${alone.length ? `<h3>${t('มีในเครื่องนี้แต่ยังไม่อยู่ใน Google Drive')}</h3><ul class="plain">${alone.map((p) => { const s = contents(p.id); return box(`data-up="${esc(p.id)}"`, whoName(p.id), T`แพ็ค ${s.purchases.length} รายการ การ์ด ${s.cards.length} รายการ`); }).join('')}</ul>` : ''}
+      <div class="row"><button type="button" class="primary" data-match>${t('ทำให้ตรงกัน')}</button><button type="button" data-close>${t('ไม่ใช่ตอนนี้')}</button></div>`;
+    if ($('who').open) $('who').close();
+    if (!$('drv').open) $('drv').showModal();
+  }
+  async function bringAll(button) {
+    button.disabled = true; let n = 0;
+    try {
+      for (const b of $('drvBody').querySelectorAll('input:checked')) {
+        const d = b.dataset;
+        if (d.up) {
+          const s = contents(d.up), f = await Drive.create(Who.fileName(whoName(d.up)), s);
+          Drive.setLink({ fileId: f.id, name: f.name, who: givenName(d.up), rev: f.headRevisionId, marks: Sync.marks(s), at: Date.now() }, d.up); Drive.lend(d.up);
+        } else if (d.twin === Who.id) {
+          Drive.setLink({ fileId: d.down, name: d.name, rev: null, marks: {}, at: Date.now() }); await sync(false);
+        } else {
+          const theirs = C.normalize(await Drive.download(d.down));
+          if (!theirs) throw Object.assign(new Error('broken'), { code: 'broken' });
+          const s = d.twin ? Sync.merge({}, contents(d.twin), theirs).state : theirs;
+          const id = d.twin || Who.add(Who.nameIn(d.name) || d.name); Who.use(Who.id);
+          localStorage.setItem(Who.dataKey(id), JSON.stringify(s));
+          Drive.setLink({ fileId: d.down, name: d.name, who: givenName(id), rev: d.twin ? null : d.rev, marks: d.twin ? {} : Sync.marks(theirs), at: Date.now() }, id); Drive.lend(id);
+        }
+        b.checked = false; n++;
+      }
+      toast(T`จัดโปรไฟล์ให้ตรงกันแล้ว ${n} โปรไฟล์`);
+    } catch (e) { sayWhy(e); }
+    $('drv').close(); fillWho(); showDrive();
+  }
+  /* A new name goes to Drive at once, also for a profile that is not open. */
+  async function sendName(id) {
+    const l = Drive.link(id), name = givenName(id); if (!l || !name || !Drive.token(id)) return;
+    try { const f = await Drive.rename(l.fileId, Who.fileName(name)); Drive.setLink(Object.assign(Drive.link(id) || l, { name: f.name, who: name }), id); showDrive(); } catch (e) { /* the next sync sends it */ }
+  }
   $('gdOff').onclick = () => { Drive.setLink(null); Drive.forget(); clearTimeout(syncTimer); showDrive(); toast(t('เลิกเชื่อมแล้ว ข้อมูลยังอยู่ทั้งในเครื่องและใน Google Drive')); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Drive.link()) { if (Drive.token()) sync(false); else showDrive(); } });
   setInterval(showDrive, 60000);
@@ -646,7 +702,7 @@
         <span class="small">${T`แพ็ค ${s.purchases.length} รายการ การ์ด ${s.cards.length} รายการ`}</span></li>`; }).join('')}</ul>
       <form id="whoAdd"><label>${t('ชื่อโปรไฟล์ใหม่')}<input id="whoNew" maxlength="40"></label><button class="primary">${t('เพิ่มโปรไฟล์')}</button></form>
       <p class="small">${t('แต่ละโปรไฟล์มีแพ็ค การ์ด และการตั้งค่าของตัวเอง ไม่รวมกัน ข้อมูลอยู่ในเบราว์เซอร์นี้และไม่มีรหัสผ่าน ใครใช้เครื่องนี้ก็สลับดูได้')}</p>
-      <div><button type="button" data-do="close">${t('ปิด')}</button></div>`;
+      <div class="row"><button type="button" data-do="drive">${t('ให้ตรงกับ Google Drive')}</button><button type="button" data-do="close">${t('ปิด')}</button></div>`;
     if (!$('who').open) $('who').showModal();
   }
   $('profile').onchange = () => {
@@ -654,7 +710,7 @@
     if (v === '+') showWho(); else if (stored(() => Who.use(v))) location.reload();
   };
   $('whoOpen').onclick = () => { showWho(); $('whoNew').focus(); };
-  $('whoBody').onchange = (e) => { const li = e.target.closest('li'); if (li && stored(() => Who.rename(li.dataset.id, e.target.value))) fillWho(); };
+  $('whoBody').onchange = (e) => { const li = e.target.closest('li'); if (li && stored(() => Who.rename(li.dataset.id, e.target.value))) { fillWho(); sendName(li.dataset.id); } };
   $('whoBody').onsubmit = (e) => {
     e.preventDefault(); const name = $('whoNew').value.trim();
     if (!name) { $('whoNew').focus(); return; }
@@ -663,6 +719,7 @@
   $('whoBody').onclick = (e) => {
     const b = e.target.closest('[data-do]'); if (!b) return;
     if (b.dataset.do === 'close') return $('who').close();
+    if (b.dataset.do === 'drive') { $('who').close(); if (Drive.token() && Drive.link()) compare(true).catch(sayWhy); else $('gd').click(); return; }
     const id = b.closest('li').dataset.id;
     if (b.dataset.do === 'use') { if (stored(() => Who.use(id))) location.reload(); return; }
     const s = contents(id);
