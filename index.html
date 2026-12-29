@@ -18,6 +18,8 @@
 <header class="band top">
   <div class="bar">
     <h1>Card_Ken_Ab</h1>
+    <label class="cur who">โปรไฟล์
+      <select id="profile"></select></label>
     <div class="tools"><label class="cur"><span lang="en">ภาษา / Språk</span>
       <select id="ui"><option value="th" lang="th">ไทย</option><option value="sv" lang="sv">Svenska</option></select></label>
     <label class="cur">เทียบกับ
@@ -139,10 +141,12 @@
 </footer>
 
 <dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="cardForm" novalidate></form></dialog>
+<dialog id="who" aria-labelledby="whoTitle"><div id="whoBody"></div></dialog>
 <div id="toast" role="status"></div>
 <script src="core.js"></script>
 <script src="api.js"></script>
 <script src="scan.js"></script>
+<script src="profiles.js"></script>
 <script src="i18n.js"></script>
 <script src="ui.js"></script>
 </body>

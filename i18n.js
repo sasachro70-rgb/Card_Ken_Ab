@@ -216,8 +216,20 @@
     'เทรนเนอร์': 'Tränare',
     'พลังงาน': 'Energi',
     'ไม่มีชื่อ': 'Namnlöst',
+    'โปรไฟล์': 'Profil',
+    'โปรไฟล์ {0}': 'Profil {0}',
+    'จัดการโปรไฟล์…': 'Hantera profiler…',
+    'ชื่อโปรไฟล์ใหม่': 'Namn på ny profil',
+    'เพิ่มโปรไฟล์': 'Lägg till profil',
+    'กำลังใช้': 'Används nu',
+    'เปิดใช้': 'Byt till',
+    'ปิด': 'Stäng',
+    'แต่ละโปรไฟล์มีแพ็ค การ์ด และการตั้งค่าของตัวเอง ไม่รวมกัน ข้อมูลอยู่ในเบราว์เซอร์นี้และไม่มีรหัสผ่าน ใครใช้เครื่องนี้ก็สลับดูได้': 'Varje profil har egna paket, kort och inställningar som inte blandas. Allt sparas i den här webbläsaren utan lösenord, så alla som använder enheten kan byta profil.',
+    'ลบโปรไฟล์ {0} พร้อมแพ็ค {1} รายการและการ์ด {2} รายการ? กู้คืนไม่ได้': 'Ta bort profilen {0} med {1} paketköp och {2} kortposter? Det går inte att ångra.',
+    'แพ็ค {0} รายการ การ์ด {1} รายการ': '{0} paketköp, {1} kortposter',
+    'บันทึกโปรไฟล์ไม่ได้ พื้นที่ในเบราว์เซอร์อาจเต็มหรือถูกปิดไว้': 'Profilen kunde inte sparas. Webbläsarens lagring kan vara full eller avstängd.',
   };
-  const KEY = 'Card_Ken_Ab.ui';
+  const KEY = root && root.CardsProfiles ? root.CardsProfiles.uiKey(root.CardsProfiles.id) : 'Card_Ken_Ab.ui';
   let lang = 'th';
   try { if (root && root.localStorage.getItem(KEY) === 'sv') lang = 'sv'; } catch (e) { /* storage blocked */ }
   const t = (s) => (lang === 'sv' && Object.prototype.hasOwnProperty.call(sv, s) ? sv[s] : s);

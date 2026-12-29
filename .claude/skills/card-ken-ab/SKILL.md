@@ -15,6 +15,8 @@ Static web app in Thai: packs bought, cards pulled, live market value, profit or
 - `scan.js` – photo mode: reads number and name (Tesseract in `vendor/`), compares the picture with TCGdex card images
 - `i18n.js` – Swedish translations keyed by the Thai text; `keys.js` lists every text for `i18n.test.js`
 - `ui.js` – the page: tabs การ์ด, แพ็ค, ถ่ายรูป, ราคากำลังขึ้น
+- `profiles.js` – several people on one device, fully separate data; the first profile uses the original storage keys
+- `offline.js` – `npm run offline` makes the single-file computer version (no photo mode)
 - `manifest.webmanifest`, `icon.png` – add to a phone's home screen
 
 If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub repository.
@@ -31,7 +33,7 @@ If the files are not in the working folder, find the user's `Card_Ken_Ab` GitHub
 - TCGdex has no sealed pack prices, so the user types those.
 - Page text is written in Thai inside `t('…')` or T`…`; add the Swedish line to `i18n.js` too, or `npm test` fails.
 - Photo mode: the photo never leaves the device. A card opens by itself only when the match is clear (picture likeness over 0.8 and well ahead of the next); otherwise the person picks. Some TCGdex cards, such as trainer galleries, have no picture and need the number typed. It needs http(s), not file://.
-- User data is in localStorage under `Card_Ken_Ab.v1`. Everything loaded passes `normalize()`: add each new field there or it is lost on reload.
+- User data is in localStorage under `Card_Ken_Ab.v1` for the first profile and `Card_Ken_Ab.v1.<id>` for the others. Everything loaded passes `normalize()`: add each new field there or it is lost on reload.
 - Escape every value from the network or storage with `esc()`.
 
 ## Check and publish

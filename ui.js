@@ -3,7 +3,8 @@
   'use strict';
   const C = window.CardsCore, Api = window.CardsApi, Scan = window.CardsScan;
   const { t, T, locale } = window.CardsText;
-  const KEY = 'Card_Ken_Ab.v1', STALE = 12 * 3600e3;
+  const Who = window.CardsProfiles;
+  const KEY = Who.dataKey(Who.id), STALE = 12 * 3600e3;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -12,7 +13,10 @@
   let state = C.emptyState();
   try { state = C.normalize(JSON.parse(localStorage.getItem(KEY))) || state; } catch (e) { /* unreadable → start empty */ }
 
+  /* Set when this profile was deleted: a price refresh still running must not bring its data back. */
+  let gone = false;
   function save() {
+    if (gone) return;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('บันทึกลงเบราว์เซอร์ไม่ได้ กรุณาสำรองข้อมูลเป็นไฟล์'); }
   }
   const commit = () => { save(); render(); };
@@ -521,7 +525,7 @@
   /* ---------- backup ---------- */
   $('export').onclick = () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-    a.download = 'Card_Ken_Ab-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    a.download = 'Card_Ken_Ab-' + whoName(Who.id).replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '_') + '-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $('import').onclick = () => $('importFile').click();
   $('importFile').onchange = async () => {
@@ -532,8 +536,51 @@
     resetBuy();
   };
 
+  /* ---------- profiles ---------- */
+  function whoName(id) { const l = Who.read().list, i = l.findIndex((p) => p.id === id); return (l[i] && l[i].name) || T`โปรไฟล์ ${i + 1}`; }
+  function fillWho() {
+    $('profile').innerHTML = Who.read().list.map((p) => `<option value="${esc(p.id)}">${esc(whoName(p.id))}</option>`).join('') + `<option value="+">${t('จัดการโปรไฟล์…')}</option>`;
+    $('profile').value = Who.id;
+  }
+  /* A profile change that cannot be stored must not look as if it worked. */
+  const stored = (change) => { try { return change() !== false; } catch (e) { toast(t('บันทึกโปรไฟล์ไม่ได้ พื้นที่ในเบราว์เซอร์อาจเต็มหรือถูกปิดไว้')); return false; } };
+  const contents = (id) => { let s = null; try { s = C.normalize(JSON.parse(Who.get(Who.dataKey(id)))); } catch (e) { /* empty */ } return s || C.emptyState(); };
+  function showWho() {
+    const list = Who.read().list;
+    $('whoBody').innerHTML = `<h2 id="whoTitle">${t('โปรไฟล์')}</h2>
+      <ul class="plain">${list.map((p) => { const s = contents(p.id); return `<li data-id="${esc(p.id)}"><label>${t('ชื่อ')}<input id="who-${esc(p.id)}" maxlength="40" value="${esc(whoName(p.id))}"></label>
+        <button type="button" data-do="use"${p.id === Who.id ? ' disabled' : ''}>${p.id === Who.id ? t('กำลังใช้') : t('เปิดใช้')}</button><button type="button" class="del" data-do="del"${list.length < 2 ? ' disabled' : ''}>${t('ลบ')}</button>
+        <span class="small">${T`แพ็ค ${s.purchases.length} รายการ การ์ด ${s.cards.length} รายการ`}</span></li>`; }).join('')}</ul>
+      <form id="whoAdd"><label>${t('ชื่อโปรไฟล์ใหม่')}<input id="whoNew" maxlength="40"></label><button class="primary">${t('เพิ่มโปรไฟล์')}</button></form>
+      <p class="small">${t('แต่ละโปรไฟล์มีแพ็ค การ์ด และการตั้งค่าของตัวเอง ไม่รวมกัน ข้อมูลอยู่ในเบราว์เซอร์นี้และไม่มีรหัสผ่าน ใครใช้เครื่องนี้ก็สลับดูได้')}</p>
+      <div><button type="button" data-do="close">${t('ปิด')}</button></div>`;
+    if (!$('who').open) $('who').showModal();
+  }
+  $('profile').onchange = () => {
+    const v = $('profile').value; $('profile').value = Who.id;
+    if (v === '+') showWho(); else if (stored(() => Who.use(v))) location.reload();
+  };
+  $('whoBody').onchange = (e) => { const li = e.target.closest('li'); if (li && stored(() => Who.rename(li.dataset.id, e.target.value))) fillWho(); };
+  $('whoBody').onsubmit = (e) => {
+    e.preventDefault(); const name = $('whoNew').value.trim();
+    if (!name) { $('whoNew').focus(); return; }
+    if (stored(() => Who.add(name))) location.reload();
+  };
+  $('whoBody').onclick = (e) => {
+    const b = e.target.closest('[data-do]'); if (!b) return;
+    if (b.dataset.do === 'close') return $('who').close();
+    const id = b.closest('li').dataset.id;
+    if (b.dataset.do === 'use') { if (stored(() => Who.use(id))) location.reload(); return; }
+    const s = contents(id);
+    if (!confirm(T`ลบโปรไฟล์ ${whoName(id)} พร้อมแพ็ค ${s.purchases.length} รายการและการ์ด ${s.cards.length} รายการ? กู้คืนไม่ได้`)) return;
+    if (!stored(() => Who.remove(id))) return;
+    if (id === Who.id) { gone = true; location.reload(); } else { fillWho(); showWho(); }
+  };
+  fillWho();
+
   /* Another tab saved: show its data instead of overwriting it later. */
   window.addEventListener('storage', (e) => {
+    if (e.key === Who.LIST) { if (Who.read().list.some((p) => p.id === Who.id)) fillWho(); else { gone = true; location.reload(); } return; }
     if (e.key !== KEY || !e.newValue) return;
     try { const s = C.normalize(JSON.parse(e.newValue)); if (s) { state = s; render(); } } catch (err) { /* ignore */ }
   });
